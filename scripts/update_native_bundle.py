@@ -107,7 +107,9 @@ def parse_index(text: str) -> dict:
         if tool_of_tag(tag) != tool:
             raise fnb.BundleError(f"index lists tag {tag!r} for '{tool}'")
         base = entry.get("base_url", "")
-        if base and not base.startswith(f"{REPO}/releases/download/"):
+        # GitHub owner/repo names are case-insensitive ("viddown-native-bundle" and "Viddown-native-bundle" are the same repository),
+        # so the prefix is compared case-insensitively. The tag part is not checked here: the download URL is rebuilt from REPO.
+        if base and not base.lower().startswith(f"{REPO}/releases/download/".lower()):
             raise fnb.BundleError(f"index base_url for '{tool}' points outside the designated repository: {base}")
         out[tool] = tag
     return out
