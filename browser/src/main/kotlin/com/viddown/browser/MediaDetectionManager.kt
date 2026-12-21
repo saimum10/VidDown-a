@@ -51,6 +51,8 @@ class MediaDetectionManager(
         val players: Map<String, PlayerElement> = emptyMap(),
         val limitation: PageLimitation? = null,
         val dropped: Int = 0,
+        /** Where each listed item (by key) ended up after redirects. */
+        val finalUrls: Map<String, String> = emptyMap(),
     )
 
     private val tabs = MutableStateFlow<Map<String, Tab>>(emptyMap())
@@ -172,21 +174,21 @@ class MediaDetectionManager(
                 ),
                 tab.players[key],
             )
-            val sameFile = tab.items.any { it.key == key || sameResource(it, candidate, finalUrl) }
+            val sameFile = tab.items.any { it.key == key || sameResource(it, tab.finalUrls[it.key] ?: it.url, candidate, finalUrl) }
             when {
                 sameFile -> map + (tabId to base)
                 tab.items.size >= maxPerPage -> map + (tabId to base.copy(dropped = tab.dropped + 1))
-                else -> map + (tabId to base.copy(items = tab.items + candidate))
+                else -> map + (tabId to base.copy(items = tab.items + candidate, finalUrls = tab.finalUrls + (key to finalUrl)))
             }
         }
     }
 
     /** The same file behind a changing token: same host, path, size and type (the size must be known: unknown never matches). */
-    private fun sameResource(existing: DetectedMedia, other: DetectedMedia, otherFinalUrl: String): Boolean {
+    private fun sameResource(existing: DetectedMedia, existingFinalUrl: String, other: DetectedMedia, otherFinalUrl: String): Boolean {
         val size = other.sizeBytes ?: return false
         if (existing.sizeBytes != size || existing.type != other.type) return false
-        return UrlPolicy.hostOf(existing.url) == UrlPolicy.hostOf(otherFinalUrl) &&
-            UrlPolicy.pathOf(existing.url) == UrlPolicy.pathOf(otherFinalUrl)
+        return UrlPolicy.hostOf(existingFinalUrl) == UrlPolicy.hostOf(otherFinalUrl) &&
+            UrlPolicy.pathOf(existingFinalUrl) == UrlPolicy.pathOf(otherFinalUrl)
     }
 
     private fun enrich(media: DetectedMedia, element: PlayerElement?): DetectedMedia {

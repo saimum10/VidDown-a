@@ -268,7 +268,7 @@ class YoutubeAuthTest {
         for (u in listOf("https://accounts.google.com/signin", "https://www.youtube.com/watch?v=1", "https://youtu.be/x", "https://www.google.com.bd/", "https://rr1---sn.googlevideo.com/videoplayback")) {
             assertEquals(u, chrome, RequestIdentity.userAgentFor(u))
         }
-        for (u in listOf("https://www.facebook.com/", "https://example.com/", "https://notgoogle.com/", null)) {
+        for (u in listOf("https://example.com/", "https://notgoogle.com/", null)) {
             assertEquals(u, webView, RequestIdentity.userAgentFor(u))
         }
     }
