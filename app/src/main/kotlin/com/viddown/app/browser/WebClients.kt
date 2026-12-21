@@ -274,6 +274,9 @@ object BrowserWebViews {
     @SuppressLint("SetJavaScriptEnabled")
     fun create(context: Context, javascriptEnabled: Boolean): WebView {
         val view = WebView(context)
+        // Compose's AndroidView would give the view WRAP_CONTENT, and WebView then lays the page out with a height of 0, so
+        // "100%" and "vh" collapse and full-height pages (Facebook) show only their background.
+        view.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         val s = view.settings
         s.setJavaScriptEnabled(javascriptEnabled)
         s.setDomStorageEnabled(true)
