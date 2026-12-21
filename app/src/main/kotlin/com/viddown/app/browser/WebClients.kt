@@ -64,7 +64,14 @@ class TabWebViewClient(
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         if (!LINK_CHECKS_ENABLED) {
-            if (!passesWithoutChecks(request.url.toString())) return true
+            val url = request.url.toString()
+            if (!passesWithoutChecks(url)) {
+                // facebook.com can answer a load with fb:// before anything is shown: dropping that leaves a black screen.
+                if (request.isForMainFrame && UrlPolicy.schemeOf(url) == "fb" && (request.isRedirect || nothingShown(view))) {
+                    openWebVersion(view, UrlPolicy.decide(url) as? UrlDecision.WebFallback ?: UrlDecision.WebFallback("fb", FACEBOOK_WEB_HOME))
+                }
+                return true
+            }
             return switchUserAgent(view, request)
         }
         val decision = UrlPolicy.decide(request.url.toString())
@@ -108,11 +115,13 @@ class TabWebViewClient(
         return true
     }
 
+    private fun nothingShown(view: WebView): Boolean = view.copyBackForwardList().size == 0
+
     /**
      * The link checks are switched off (see [LINK_CHECKS_ENABLED]): no block message, no web-version redirect, no error page for a link.
      * Pages, scripts and in-page content (http, https, about, javascript, data, blob) go straight to the WebView. Anything else is an app
-     * or system link (fb:, tiktok:, intent:, market:, mailto:, file: ...): the WebView cannot load it and VidDown never starts another
-     * app, so the navigation is dropped quietly and the page stays as it is, where the WebView would otherwise replace it with its own
+     * or system link (tiktok:, intent:, market:, mailto:, file: ...): the WebView cannot load it and VidDown never starts another
+     * app, so the navigation is dropped quietly (an fb: redirect gets its web version instead) and the page stays as it is, where the WebView would otherwise replace it with its own
      * error page.
      */
     private fun passesWithoutChecks(url: String): Boolean =
@@ -133,6 +142,9 @@ class TabWebViewClient(
                     "This site keeps trying to open its app (\"${decision.scheme}:\"). VidDown cannot open apps, so the page was left as it is.",
                 ),
             )
+            if (nothingShown(view)) {
+                host.onLoadError(tabId, PageError(decision.url, PageErrorKind.OTHER, "Facebook keeps trying to open its app, so the page could not be shown."))
+            }
             return
         }
         lastFallback = decision.url
@@ -221,7 +233,7 @@ class TabWebViewClient(
     private companion object {
         /**
          * Master switch of the link block system for links inside pages. false = off (nothing is blocked with a message, nothing is
-         * redirected to a web version); true = the UrlPolicy rules decide again (messages, web-version fallbacks, Facebook home).
+         * redirected to a web version, except an fb: redirect); true = the UrlPolicy rules decide again (messages, web-version fallbacks, Facebook home).
          * Addresses typed, shared or restored from saved tabs are still checked by UrlPolicy elsewhere.
          */
         const val LINK_CHECKS_ENABLED = false
