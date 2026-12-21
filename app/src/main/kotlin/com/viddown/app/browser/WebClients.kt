@@ -149,6 +149,7 @@ class TabWebViewClient(
         }
         lastFallback = decision.url
         lastFallbackAt = now
+        BrowserWebViews.applyUserAgentFor(view, decision.url)
         view.loadUrl(decision.url)
     }
 
@@ -166,6 +167,12 @@ class TabWebViewClient(
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         val u = url ?: return
+        // Some redirects to fb:// never pass shouldOverrideUrlLoading: stop them here too.
+        if (UrlPolicy.schemeOf(u) == "fb") {
+            view.stopLoading()
+            openWebVersion(view, UrlDecision.WebFallback("fb", FACEBOOK_WEB_HOME))
+            return
+        }
         mainUrl = u
         hub.tabs.onPageStarted(tabId, u)
         hub.detections.beginPage(tabId, u)
