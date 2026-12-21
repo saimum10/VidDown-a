@@ -88,13 +88,32 @@ jobs:
         run: python3 scripts/fetch_native_bundle.py fetch --cache-dir .cache/native-bundle --out build/native
       - name: Build debug, run unit tests and lint
         if: steps.detect.outputs.present == 'true'
-        run: ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest :engine-api:test :engine-direct:test :engine-newpipe:test :engine-ytdlp:test :download:test :browser:test lintDebug -PnativeDir=build/native -PnativeAbis="$(python3 scripts/verified_abis.py)" -PsourceRepoUrl="${{ github.server_url }}/${{ github.repository }}"
+        shell: bash
+        # The whole Gradle output also goes to gradle.log (uploaded below): the log view of this step is cut when it is very long
+        # (thousands of D8 warnings), and the real error is usually in the cut part.
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest :engine-api:test :engine-direct:test :engine-newpipe:test :engine-ytdlp:test :download:test :browser:test lintDebug -PnativeDir=build/native -PnativeAbis="$(python3 scripts/verified_abis.py)" -PsourceRepoUrl="${{ github.server_url }}/${{ github.repository }}" 2>&1 | tee gradle.log
+      - name: Show the real failure (compiler errors, failed tasks, failed tests)
+        if: failure() && steps.detect.outputs.present == 'true'
+        shell: bash
+        run: |
+          [ -f gradle.log ] || exit 0
+          {
+            echo '### Gradle failure'
+            echo '```'
+            grep -n -E '^e: |^FAILURE: |What went wrong|Execution failed for task|> Task .* FAILED|There were failing tests|Lint found|error:' gradle.log | head -60 || true
+            echo '--- around "What went wrong" ---'
+            grep -n -A25 'What went wrong' gradle.log | grep -v '^[0-9]*-[[:space:]]*at ' | head -60 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Upload reports and debug APK
         if: always() && steps.detect.outputs.present == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-ci-outputs
           path: |
+            gradle.log
             **/build/outputs/apk/debug/*.apk
             **/build/reports/**
             **/build/test-results/**
