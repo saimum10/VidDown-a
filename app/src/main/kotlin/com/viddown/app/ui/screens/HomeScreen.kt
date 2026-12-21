@@ -1,5 +1,6 @@
 package com.viddown.app.ui.screens
 
+import com.viddown.core.ui.theme.vidDownButtonColors
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
@@ -7,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,19 +18,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,16 +46,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.viddown.app.R
 import com.viddown.app.presentation.AdvancedOptions
 import com.viddown.app.presentation.DownloadTarget
-import com.viddown.app.presentation.HomeAction
-import com.viddown.app.presentation.HomePresenter
 import com.viddown.app.presentation.HomeUiState
 import com.viddown.app.presentation.LinkState
 import com.viddown.app.presentation.QualityState
@@ -95,18 +95,16 @@ fun HomeScreen(
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    var text by rememberSaveable { mutableStateOf("") }
-    var error by rememberSaveable { mutableStateOf<String?>(null) }
-    val searchEngine = state?.searchEngine ?: SearchEngine.DUCKDUCKGO
-
-    fun go() {
-        when (val action = HomePresenter.interpret(text, searchEngine)) {
-            is HomeAction.OpenInBrowser -> {
-                error = null
-                onOpenBrowser(action.url)
-            }
-            is HomeAction.ShowError -> error = action.message
-        }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    if (searching) {
+        SearchOverlay(
+            searchEngine = state?.searchEngine ?: SearchEngine.DUCKDUCKGO,
+            onOpen = { url ->
+                searching = false
+                onOpenBrowser(url)
+            },
+            onDismiss = { searching = false },
+        )
     }
 
     Column(
@@ -126,37 +124,32 @@ fun HomeScreen(
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
         }
 
-        val currentError = error
-        OutlinedTextField(
-            value = text,
-            onValueChange = {
-                text = it
-                error = null
-            },
+        Surface(
+            onClick = { searching = true },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.background,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth().testTag(UiTags.HOME_URL_FIELD),
-            singleLine = true,
-            label = { Text(stringResource(R.string.home_address_hint)) },
-            isError = currentError != null,
-            supportingText = if (currentError != null) {
-                { Text(currentError, modifier = Modifier.testTag(UiTags.HOME_ERROR)) }
-            } else {
-                null
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { go() }),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            OutlinedButton(
-                onClick = {
-                    val pasted = readClipboardText(context)
-                    if (pasted != null) {
-                        text = pasted
-                        error = null
-                    }
-                },
-                modifier = Modifier.testTag(UiTags.HOME_PASTE),
-            ) { Icon(painterResource(VidDownIcons.Paste), contentDescription = stringResource(R.string.action_paste)) }
-            Button(onClick = { go() }, modifier = Modifier.testTag(UiTags.HOME_GO)) { Text(stringResource(R.string.action_go)) }
+        ) {
+            Row(Modifier.heightIn(min = 64.dp).padding(start = spacing.xl, end = spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(VidDownIcons.ArrowToLine), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.home_search_hint),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).padding(start = spacing.lg),
+                )
+                val buttonColors = vidDownButtonColors()
+                FilledIconButton(
+                    onClick = { searching = true },
+                    modifier = Modifier.size(48.dp).testTag(UiTags.HOME_GO),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = buttonColors.containerColor,
+                        contentColor = buttonColors.contentColor,
+                    ),
+                ) { Icon(painterResource(VidDownIcons.Search), contentDescription = stringResource(R.string.action_go)) }
+            }
         }
 
         OutlinedButton(onClick = { showLink = true }, modifier = Modifier.testTag(UiTags.HOME_LINK_BUTTON)) {

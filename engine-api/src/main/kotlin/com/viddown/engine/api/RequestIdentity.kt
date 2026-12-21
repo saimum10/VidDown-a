@@ -21,8 +21,7 @@ fun interface CookieSource {
  *  * ONE User-Agent: the one the in-app browser (WebView) sends. The browser, the page probes, yt-dlp, NewPipe and plain file
  *    transfers all read it from here, so a site sees the same client everywhere. One exception, per site and the same for every
  *    engine ([userAgentFor]): Google's own sites get a plain Chrome string, because Google refuses to sign in inside what looks like
- *    an embedded WebView, and a session that cannot be created cannot be used by any engine. Facebook gets a desktop Chrome string, because
- *    it sends a phone browser to its app (fb://) instead of showing the page.
+ *    an embedded WebView, and a session that cannot be created cannot be used by any engine.
  *  * ONE cookie store: the in-app browser's. Cookies are asked from the store at the moment a request is made (first try, retry
  *    after a failure, after the app was restarted), never copied once and kept. An address only ever gets the cookies the store
  *    holds for that address, so one site's cookies are never sent to another site (see [SiteCookies]).
@@ -69,11 +68,7 @@ object RequestIdentity {
     fun userAgentFor(url: String?): String {
         val base = userAgent
         val host = url?.let { SiteCookies.hostOf(it) } ?: return base
-        return when {
-            SiteFamilies.isGoogle(host) -> UserAgents.plainChrome(base)
-            SiteFamilies.isFacebook(host) -> UserAgents.desktopChrome(base)
-            else -> base
-        }
+        return if (SiteFamilies.isGoogle(host)) UserAgents.plainChrome(base) else base
     }
 
     /** True once a cookie store is installed. Then the store is the only source of cookies. */

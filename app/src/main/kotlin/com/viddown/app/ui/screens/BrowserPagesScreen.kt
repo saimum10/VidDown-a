@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -95,6 +96,7 @@ fun BrowserPagesScreen(container: AppContainer, onOpened: () -> Unit) {
         }
     }
 
+    val appContext = LocalContext.current.applicationContext
     if (confirmClear) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmClear = false },
@@ -103,6 +105,7 @@ fun BrowserPagesScreen(container: AppContainer, onOpened: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     vm.clearHistory()
+                    SearchHistory.clear(appContext)
                     confirmClear = false
                 }) { Text(stringResource(R.string.action_clear)) }
             },

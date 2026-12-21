@@ -3,6 +3,7 @@ package com.viddown.app.presentation
 import com.viddown.core.model.AppSettings
 import com.viddown.download.DownloadManager
 import com.viddown.download.EnqueueResult
+import com.viddown.engine.api.StreamKind
 import com.viddown.engine.api.DownloadEngine
 import com.viddown.engine.api.DownloadError
 import com.viddown.engine.api.EngineCapabilities
@@ -119,7 +120,7 @@ class MediaDownloader(
         if (format == null && !(ready.rows.isEmpty() && ready.originalFileAllowed)) {
             return QualityState.Failed(ready.target, "Choose one of the options first.", null, SuggestedAction.NONE)
         }
-        return when (val r = manager.enqueue(ready.request, format, ready.info.title ?: ready.target.name, ready.info.durationSeconds, listedWith = ready.engineId, subtitleLang = ready.advanced.subtitleLang)) {
+        return when (val r = manager.enqueue(ready.request, format, ready.info.title ?: ready.target.name, ready.info.durationSeconds, listedWith = ready.engineId, subtitleLang = ready.advanced.subtitleLang, thumbnailUrl = thumbnailToEmbed(ready, format))) {
             is EnqueueResult.Queued -> QualityState.Queued(ready.target, automatic)
             is EnqueueResult.Rejected -> failed(ready.target, r.error)
         }
@@ -128,6 +129,10 @@ class MediaDownloader(
     private fun failed(target: DownloadTarget, e: DownloadError) =
         QualityState.Failed(target, e.userMessage, e.technicalDetail.takeIf { it.isNotBlank() }, e.suggestedAction, isPlaylist = e.isPlaylist)
 }
+
+/** The thumbnail that goes into the saved video; null when switched off, unknown, or only audio is downloaded. */
+internal fun thumbnailToEmbed(ready: QualityState.Ready, format: FormatOption?): String? =
+    ready.info.thumbnailUrl.takeIf { ready.advanced.embedThumbnail && format?.kind != StreamKind.AUDIO_ONLY }
 
 /** The format that is queued for [selectedId]: the stream the row stands for, put into the container chosen in the advanced options. */
 internal fun formatToQueue(ready: QualityState.Ready, selectedId: String?): FormatOption? =

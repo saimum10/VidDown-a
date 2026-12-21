@@ -1,5 +1,6 @@
 package com.viddown.app
 
+import com.viddown.app.download.ThumbnailEmbedder
 import android.app.Application
 import android.content.Context
 import com.viddown.app.browser.BrowserHub
@@ -74,6 +75,7 @@ class AppContainer(private val context: Context) {
             scope = appScope,
             // Every run (first try, retry, recovery) asks the browser's store again for the User-Agent and the cookies of its address.
             refreshHeaders = { pageUrl, url -> AppIdentity.requestHeaders(pageUrl, url) },
+            embedThumbnail = ThumbnailEmbedder::embed,
         )
     }
 

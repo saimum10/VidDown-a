@@ -4,6 +4,9 @@ import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -109,4 +112,15 @@ fun VidDownTheme(
             content = content,
         )
     }
+}
+
+/** Filled buttons: bright warm yellow with dark text in both light and dark themes. */
+@Composable
+fun vidDownButtonColors(): ButtonColors {
+    val c = MaterialTheme.colorScheme
+    val light = c.background.luminance() > 0.5f
+    return ButtonDefaults.buttonColors(
+        containerColor = if (light) c.primaryContainer else c.primary,
+        contentColor = if (light) c.onPrimaryContainer else c.onPrimary,
+    )
 }

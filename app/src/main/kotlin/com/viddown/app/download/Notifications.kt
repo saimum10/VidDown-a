@@ -21,7 +21,9 @@ import com.viddown.engine.api.DownloadTask
 /** Everything about notifications in one place. No notification ever contains a URL, a header or a token. */
 object Notifications {
     const val CHANNEL_PROGRESS = "downloads_progress"
-    const val CHANNEL_RESULT = "downloads_result"
+    const val CHANNEL_RESULT = "downloads_result_no_vibration"
+    /** Old result channel. Android locks a channel's vibration once created, so it is replaced, not edited. */
+    private const val OLD_CHANNEL_RESULT = "downloads_result"
     const val FOREGROUND_ID = 1001
 
     fun ensureChannels(context: Context) {
@@ -33,9 +35,11 @@ object Notifications {
                 setShowBadge(false)
             },
         )
+        manager.deleteNotificationChannel(OLD_CHANNEL_RESULT)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_RESULT, context.getString(R.string.channel_result), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = context.getString(R.string.channel_result_description)
+                enableVibration(false)
             },
         )
     }

@@ -1,5 +1,6 @@
 package com.viddown.app.ui.screens
 
+import com.viddown.core.ui.theme.vidDownButtonColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -86,6 +87,7 @@ fun MediaListSheet(
             if (onDownloadPage != null) {
                 Text(stringResource(R.string.media_page_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(
+                    colors = vidDownButtonColors(),
                     onClick = onDownloadPage,
                     modifier = Modifier.defaultMinSize(minHeight = spacing.touchTarget).testTag(UiTags.MEDIA_DOWNLOAD_PAGE),
                 ) { Text(stringResource(R.string.media_download_page)) }
@@ -113,6 +115,7 @@ private fun MediaRow(index: Int, item: DetectionItemUi, onDownload: (DetectionIt
         Text(item.details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when (val status = item.status) {
             DetectionStatus.Downloadable -> Button(
+                colors = vidDownButtonColors(),
                 onClick = { onDownload(item) },
                 modifier = Modifier.defaultMinSize(minHeight = spacing.touchTarget).testTag(UiTags.mediaDownload(index)),
             ) { Text(stringResource(R.string.media_download)) }
@@ -182,7 +185,7 @@ fun QualitySheet(
                 is QualityState.Queued -> {
                     Text(stringResource(R.string.quality_queued), style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag(UiTags.QUALITY_QUEUED))
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                        Button(onClick = onOpenDownloads, modifier = Modifier.testTag(UiTags.QUALITY_OPEN_DOWNLOADS)) { Text(stringResource(R.string.link_open_downloads)) }
+                        Button(colors = vidDownButtonColors(), onClick = onOpenDownloads, modifier = Modifier.testTag(UiTags.QUALITY_OPEN_DOWNLOADS)) { Text(stringResource(R.string.link_open_downloads)) }
                         TextButton(onClick = onDismiss, modifier = Modifier.testTag(UiTags.QUALITY_CLOSE)) { Text(stringResource(R.string.quality_close)) }
                     }
                 }

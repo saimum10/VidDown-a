@@ -1,5 +1,6 @@
 package com.viddown.app.ui.screens
 
+import com.viddown.core.ui.theme.vidDownButtonColors
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -145,6 +146,7 @@ private fun PlaylistPicker(
             }
         }
         Button(
+            colors = vidDownButtonColors(),
             onClick = onChooseQuality,
             enabled = link.selectedCount > 0,
             modifier = Modifier
@@ -234,6 +236,7 @@ private fun PlaylistQualityContent(
             modifier = Modifier.padding(top = spacing.sm),
         )
         Button(
+            colors = vidDownButtonColors(),
             onClick = onConfirm,
             enabled = selected != null && link.selectedCount > 0,
             modifier = Modifier
@@ -315,7 +318,7 @@ private fun PlaylistResult(state: LinkState.PlaylistQueued, onOpenDownloads: () 
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            if (state.queued > 0) Button(onClick = onOpenDownloads) { Text(stringResource(R.string.link_open_downloads)) }
+            if (state.queued > 0) Button(colors = vidDownButtonColors(), onClick = onOpenDownloads) { Text(stringResource(R.string.link_open_downloads)) }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
         }
     }

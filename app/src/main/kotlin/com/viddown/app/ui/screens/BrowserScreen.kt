@@ -1,5 +1,6 @@
 package com.viddown.app.ui.screens
 
+import com.viddown.core.ui.theme.vidDownButtonColors
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -325,6 +326,7 @@ fun BrowserScreen(
                         vm.say(context.getString(R.string.browser_link_copied))
                     }
                 },
+                onDownloads = onOpenDownloads,
                 onSettings = onOpenSettings,
             )
             if (tab?.isLoading == true) {
@@ -516,6 +518,7 @@ private fun AddressRow(
     onPages: () -> Unit,
     onShare: () -> Unit,
     onCopy: () -> Unit,
+    onDownloads: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
@@ -675,6 +678,11 @@ private fun AddressRow(
                     modifier = Modifier.testTag(UiTags.BROWSER_MENU_COPY),
                 )
                 DropdownMenuItem(
+                    text = { Text(stringResource(R.string.nav_downloads)) },
+                    onClick = { onMenuOpen(false); onDownloads() },
+                    modifier = Modifier.testTag(UiTags.BROWSER_MENU_DOWNLOADS),
+                )
+                DropdownMenuItem(
                     text = { Text(stringResource(R.string.browser_menu_settings)) },
                     onClick = { onMenuOpen(false); onSettings() },
                     modifier = Modifier.testTag(UiTags.BROWSER_MENU_SETTINGS),
@@ -768,7 +776,7 @@ private fun PageErrorPanel(error: PageError, onRetry: () -> Unit, onHome: () -> 
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = spacing.xs))
         }
         Row(Modifier.padding(top = spacing.lg), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            Button(onClick = onRetry) { Text(stringResource(R.string.browser_error_retry)) }
+            Button(colors = vidDownButtonColors(), onClick = onRetry) { Text(stringResource(R.string.browser_error_retry)) }
             OutlinedButton(onClick = onHome) { Text(stringResource(R.string.browser_error_home)) }
         }
     }
@@ -784,7 +792,7 @@ private fun CrashedPanel(onReload: () -> Unit) {
     ) {
         Text(stringResource(R.string.browser_crashed_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.browser_crashed_message), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = spacing.sm))
-        Button(onClick = onReload, modifier = Modifier.padding(top = spacing.lg)) { Text(stringResource(R.string.browser_reload)) }
+        Button(colors = vidDownButtonColors(), onClick = onReload, modifier = Modifier.padding(top = spacing.lg)) { Text(stringResource(R.string.browser_reload)) }
     }
 }
 

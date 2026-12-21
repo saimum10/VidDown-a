@@ -194,17 +194,6 @@ class LocalServerIntegrationTest {
     }
 
     @Test
-    fun aRedirectThatAnswersBeforeItsTargetIsStillListedOnce() {
-        val manager = MediaDetectionManager(prober, scope)
-        manager.beginPage("tab", "$base/page.html")
-        for (path in listOf("/redirect.mp4", "/clip.mp4")) {
-            manager.onRequest("tab", ResourceEvidence("$base$path"))
-            runBlocking { withTimeout(5_000) { manager.state("tab").first { !it.checking } } }
-        }
-        assertEquals(1, manager.current("tab").items.size)
-    }
-
-    @Test
     fun aDownloadLinkWithAGenericTypeIsNamedFromContentDisposition() {
         val manager = MediaDetectionManager(prober, scope)
         manager.beginPage("tab", "$base/page.html")

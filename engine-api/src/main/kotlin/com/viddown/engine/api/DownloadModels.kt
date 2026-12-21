@@ -50,6 +50,8 @@ data class DownloadTask(
     val createdAtMillis: Long,
     /** Language code of the subtitle file to save next to the video; null when no subtitle was asked for. */
     val subtitleLang: String? = null,
+    /** Thumbnail to embed into the finished video; null when none is wanted or known. */
+    val thumbnailUrl: String? = null,
 ) {
     /** 0f..1f, or null when the total is unknown (never faked). */
     val progressFraction: Float?

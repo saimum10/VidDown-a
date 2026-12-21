@@ -46,11 +46,6 @@ object SiteFamilies {
         return own.startsWith("google.") || own in googleDomains
     }
 
-    private val facebookDomains = setOf("facebook.com", "fb.com", "fb.watch")
-
-    /** True for Facebook's sites, which send a phone browser to the Facebook app (fb://) instead of showing the page. */
-    fun isFacebook(host: String): Boolean = BrowserCookies.siteDomainOf(host.lowercase()) in facebookDomains
-
     /**
      * The address whose cookies the browser's store must be asked for [url]. youtu.be is only a short-link host that never holds a
      * cookie: the signed-in session lives on www.youtube.com. Every other address is asked as it is.
@@ -73,14 +68,7 @@ object UserAgents {
      * gives the same string.
      */
     fun plainChrome(raw: String): String {
-        val major = majorOf(raw)
+        val major = chromeVersion.find(raw)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 } ?: FALLBACK_CHROME_MAJOR
         return "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$major.0.0.0 Mobile Safari/537.36"
     }
-
-    /** A desktop Chrome string of the same Chrome version: a desktop page never tries to open a phone app. */
-    fun desktopChrome(raw: String): String =
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${majorOf(raw)}.0.0.0 Safari/537.36"
-
-    private fun majorOf(raw: String): Int =
-        chromeVersion.find(raw)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 } ?: FALLBACK_CHROME_MAJOR
 }

@@ -22,6 +22,9 @@ object VidDownIcons {
     @DrawableRes val Bookmark = R.drawable.vd_ic_bookmark
     @DrawableRes val More = R.drawable.vd_ic_more
     @DrawableRes val Download = R.drawable.vd_ic_download
+    @DrawableRes val Search = R.drawable.vd_ic_search
+    @DrawableRes val ArrowToLine = R.drawable.vd_ic_arrow_to_line
+    @DrawableRes val ArrowUpLeft = R.drawable.vd_ic_arrow_up_left
     @DrawableRes val Add = R.drawable.vd_ic_add
     @DrawableRes val History = R.drawable.vd_ic_history
     @DrawableRes val Share = R.drawable.vd_ic_share

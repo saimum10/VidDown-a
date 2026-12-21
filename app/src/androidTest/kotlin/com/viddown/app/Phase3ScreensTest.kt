@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -80,8 +81,9 @@ class Phase3ScreensTest {
 
     @Test
     fun addressFieldRefusesUnsafeSchemesAndStaysOnHome() {
-        rule.onNodeWithTag(UiTags.HOME_URL_FIELD).performTextInput("javascript:alert(1)")
         rule.onNodeWithTag(UiTags.HOME_GO).performClick()
+        rule.onNodeWithTag(UiTags.HOME_SEARCH_INPUT).performTextInput("javascript:alert(1)")
+        rule.onNodeWithTag(UiTags.HOME_SEARCH_INPUT).performImeAction()
         waitForTag(UiTags.HOME_ERROR)
         rule.onNodeWithTag(UiTags.HOME_ERROR).assertIsDisplayed()
         rule.onNodeWithTag("screen_home").assertIsDisplayed()
@@ -89,8 +91,9 @@ class Phase3ScreensTest {
 
     @Test
     fun goOpensTheBrowserContainerWithTheNormalisedAddress() {
-        rule.onNodeWithTag(UiTags.HOME_URL_FIELD).performTextInput("example.com")
         rule.onNodeWithTag(UiTags.HOME_GO).performClick()
+        rule.onNodeWithTag(UiTags.HOME_SEARCH_INPUT).performTextInput("example.com")
+        rule.onNodeWithTag(UiTags.HOME_SEARCH_INPUT).performImeAction()
         waitForTag("screen_browser")
         rule.onNodeWithTag(UiTags.BROWSER_ADDRESS).assertTextContains("https://example.com")
         // The address is accepted and the browser starts loading it in a real tab (no placeholder notice any more).
@@ -99,7 +102,7 @@ class Phase3ScreensTest {
 
     @Test
     fun downloadsListShowsARecordWithItsEngineAndDeletesOnlyTheRecord() {
-        rule.onNodeWithTag("nav_downloads").performClick()
+        rule.onNodeWithTag("action_downloads").performClick()
         waitForTag(UiTags.DOWNLOADS_EMPTY)
         runBlocking { container.downloads.save(task("d1", DownloadState.FAILED, "Broken clip")) }
         waitForTag(UiTags.download("d1"))
@@ -135,7 +138,7 @@ class Phase3ScreensTest {
 
     @Test
     fun engineDialogListsTheEnginesAndOnlyOffersYtDlpWhenThisBuildPackagesItsRuntime() {
-        rule.onNodeWithTag("action_settings").performClick()
+        rule.onNodeWithTag("nav_settings").performClick()
         waitForTag(UiTags.SETTINGS_ENGINE_ROW)
         rule.onNodeWithTag(UiTags.SETTINGS_ENGINE_ROW).performClick()
         waitForTag(UiTags.engineOption(EngineMode.NEWPIPE.storageKey))
@@ -161,7 +164,7 @@ class Phase3ScreensTest {
 
     @Test
     fun theEngineChosenInTheDialogIsSaved() {
-        rule.onNodeWithTag("action_settings").performClick()
+        rule.onNodeWithTag("nav_settings").performClick()
         waitForTag(UiTags.SETTINGS_ENGINE_ROW)
         rule.onNodeWithTag(UiTags.SETTINGS_ENGINE_ROW).performClick()
         waitForTag(UiTags.engineOption(EngineMode.NEWPIPE.storageKey))
@@ -176,7 +179,7 @@ class Phase3ScreensTest {
             container.history.record("https://a.test/", "A")
             container.downloads.save(task("h1", DownloadState.COMPLETED, "Keep me"))
         }
-        rule.onNodeWithTag("action_settings").performClick()
+        rule.onNodeWithTag("nav_settings").performClick()
         rule.onNodeWithTag(UiTags.SETTINGS_CLEAR_HISTORY).performClick()
         rule.onNodeWithTag(UiTags.SETTINGS_CONFIRM_CLEAR).performClick()
         waitForTag(UiTags.SETTINGS_MESSAGE)
@@ -186,7 +189,7 @@ class Phase3ScreensTest {
 
     @Test
     fun aboutShowsTheVersionAndTheLicensesLoad() {
-        rule.onNodeWithTag("action_settings").performClick()
+        rule.onNodeWithTag("nav_settings").performClick()
         rule.onNodeWithTag(UiTags.SETTINGS_ABOUT).performClick()
         waitForTag(UiTags.ABOUT_VERSION)
         rule.onNodeWithTag(UiTags.ABOUT_VERSION).assertIsDisplayed()

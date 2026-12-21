@@ -1,5 +1,6 @@
 package com.viddown.app.ui.screens
 
+import com.viddown.core.ui.theme.vidDownButtonColors
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -20,6 +22,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -105,7 +108,8 @@ internal fun QualityReadyContent(
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (panel.availability.any) {
+            val hasThumbnail = state.info.thumbnailUrl != null
+            if (panel.availability.any || hasThumbnail) {
                 val label = stringResource(R.string.quality_advanced)
                 OutlinedButton(
                     onClick = { showAdvanced = true },
@@ -114,6 +118,7 @@ internal fun QualityReadyContent(
                 ) { TuneIcon(LocalContentColor.current) }
             }
             Button(
+                colors = vidDownButtonColors(),
                 onClick = onConfirm,
                 enabled = state.canConfirm,
                 modifier = Modifier.weight(1f).defaultMinSize(minHeight = spacing.touchTarget).testTag(UiTags.QUALITY_CONFIRM),
@@ -124,7 +129,7 @@ internal fun QualityReadyContent(
     }
 
     if (showAdvanced) {
-        AdvancedDialog(panel.availability, state.advanced, onAdvanced) { showAdvanced = false }
+        AdvancedDialog(panel.availability, state.info.thumbnailUrl != null, state.advanced, onAdvanced) { showAdvanced = false }
     }
 }
 
@@ -206,6 +211,7 @@ internal fun MoreFormatsRow(onClick: () -> Unit) {
 @Composable
 private fun AdvancedDialog(
     availability: AdvancedAvailability,
+    hasThumbnail: Boolean,
     advanced: AdvancedOptions,
     onChange: (AdvancedOptions) -> Unit,
     onDone: () -> Unit,
@@ -216,6 +222,26 @@ private fun AdvancedDialog(
         title = { Text(stringResource(R.string.quality_advanced)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                if (hasThumbnail) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = spacing.touchTarget)
+                            .toggleable(value = advanced.embedThumbnail, role = Role.Switch) { onChange(advanced.copy(embedThumbnail = it)) }
+                            .testTag(UiTags.QUALITY_EMBED_THUMBNAIL),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.quality_advanced_thumbnail), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.quality_advanced_thumbnail_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = advanced.embedThumbnail, onCheckedChange = null)
+                    }
+                }
                 if (availability.subtitles.isNotEmpty()) {
                     SectionLabel(stringResource(R.string.quality_advanced_subtitle))
                     OptionRow(stringResource(R.string.quality_advanced_none), advanced.subtitleLang == null) { onChange(advanced.copy(subtitleLang = null)) }

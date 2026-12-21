@@ -51,6 +51,7 @@ import com.viddown.app.ui.screens.DownloadsScreen
 import com.viddown.app.ui.screens.HomeScreen
 import com.viddown.app.ui.screens.LibraryScreen
 import com.viddown.app.ui.screens.LicensesScreen
+import com.viddown.app.ui.screens.SearchHistory
 import com.viddown.app.ui.screens.SettingsScreen
 import com.viddown.app.ui.screens.StorageAccessDialog
 import com.viddown.app.ui.screens.rememberStorageAccess
@@ -112,7 +113,7 @@ fun VidDownApp(
                     Text(
                         stringResource(
                             when (route) {
-                                SETTINGS_ROUTE -> R.string.nav_settings
+                                DOWNLOADS_ROUTE -> R.string.nav_downloads
                                 ABOUT_ROUTE -> R.string.settings_about
                                 LICENSES_ROUTE -> R.string.about_licenses
                                 BROWSER_PAGES_ROUTE -> R.string.pages_title
@@ -131,10 +132,10 @@ fun VidDownApp(
                 actions = {
                     if (!secondary) {
                         IconButton(
-                            onClick = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
-                            modifier = Modifier.testTag("action_settings"),
+                            onClick = { navController.navigate(DOWNLOADS_ROUTE) { launchSingleTop = true } },
+                            modifier = Modifier.testTag("action_downloads"),
                         ) {
-                            Icon(painterResource(VidDownIcons.Settings), contentDescription = stringResource(R.string.nav_settings))
+                            Icon(painterResource(VidDownIcons.Downloads), contentDescription = stringResource(R.string.nav_downloads))
                         }
                     }
                 },
@@ -171,7 +172,7 @@ fun VidDownApp(
                         link = link,
                         notificationsEnabled = settings.notificationsEnabled,
                         onOpenBrowser = { url -> navController.navigate(browserRoute(url)) { launchSingleTop = true } },
-                        onOpenDownloads = { openTab(TopLevelDestination.Downloads) },
+                        onOpenDownloads = { navController.navigate(DOWNLOADS_ROUTE) { launchSingleTop = true } },
                         onCheckLink = vm::checkLink,
                         onConfirmLink = vm::confirmLink,
                         onSelectLinkFormat = vm::selectLinkFormat,
@@ -185,7 +186,7 @@ fun VidDownApp(
                         onClosePlaylistQuality = vm::closeLinkPlaylistQuality,
                         onConfirmPlaylist = vm::confirmLinkPlaylist,
                         onDismissLink = vm::dismissLink,
-                        onOpenSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
+                        onOpenSettings = { openTab(TopLevelDestination.Settings) },
                     )
                 }
             }
@@ -200,8 +201,8 @@ fun VidDownApp(
                         entryKey = entry.id,
                         launchUrl = entry.arguments?.getString("url"),
                         onOpenHome = { openTab(TopLevelDestination.Home) },
-                        onOpenDownloads = { openTab(TopLevelDestination.Downloads) },
-                        onOpenSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } },
+                        onOpenDownloads = { navController.navigate(DOWNLOADS_ROUTE) { launchSingleTop = true } },
+                        onOpenSettings = { openTab(TopLevelDestination.Settings) },
                         onOpenPages = { navController.navigate(BROWSER_PAGES_ROUTE) { launchSingleTop = true } },
                     )
                 }
@@ -211,7 +212,7 @@ fun VidDownApp(
                     BrowserPagesScreen(container = container, onOpened = { navController.popBackStack() })
                 }
             }
-            composable(TopLevelDestination.Downloads.route) {
+            composable(DOWNLOADS_ROUTE) {
                 val vm = containerViewModel(container) { DownloadsViewModel(it) }
                 val state by vm.state.collectAsStateWithLifecycle()
                 Box(Modifier.testTag("screen_downloads")) {
@@ -242,7 +243,7 @@ fun VidDownApp(
                     )
                 }
             }
-            composable(SETTINGS_ROUTE) {
+            composable(TopLevelDestination.Settings.route) {
                 val vm = containerViewModel(container) { SettingsViewModel(it) }
                 val engineState by vm.engineState.collectAsStateWithLifecycle()
                 val message by vm.message.collectAsStateWithLifecycle()
@@ -255,7 +256,10 @@ fun VidDownApp(
                         message = message,
                         onThemeChange = { mode -> onSettingsChange { it.copy(themeMode = mode) } },
                         onChooseEngine = vm::chooseEngine,
-                        onClearHistory = vm::clearBrowsingHistory,
+                        onClearHistory = {
+                            vm.clearBrowsingHistory()
+                            SearchHistory.clear(appContext)
+                        },
                         onClearCookies = vm::clearCookies,
                         onClearCache = { vm.clearCache(appContext) },
                         onOpenAbout = { navController.navigate(ABOUT_ROUTE) { launchSingleTop = true } },
@@ -290,7 +294,7 @@ fun VidDownApp(
 }
 
 /**
- * The bottom bar of the four main screens (Home, Browser, Library, Downloads). The standard Material bar is 80 dp high and leaves
+ * The bottom bar of the four main screens (Home, Browser, Library, Settings). The standard Material bar is 80 dp high and leaves
  * a lot of empty space above and below its icons; this one is [SLIM_BAR_HEIGHT] high, with the same colours, the system-bar insets
  * and the same selection behaviour, so the page above it gets the room.
  */

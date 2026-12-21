@@ -67,17 +67,16 @@ class NavigationTest {
     }
 
     @Test
-    fun settingsOpensFromTheTopBarAndBackReturnsHome() {
-        rule.onNodeWithTag("action_settings").performClick()
+    fun settingsIsABottomTabAndHomeTabReturns() {
+        rule.onNodeWithTag("nav_settings").performClick()
         rule.onNodeWithTag("screen_settings").assertIsDisplayed()
-        rule.onNodeWithTag("nav_home").assertDoesNotExist() // the bottom bar is hidden inside Settings
-        rule.onNodeWithTag("action_back").performClick()
+        rule.onNodeWithTag("nav_home").performClick() // Settings is a tab, so the bottom bar stays
         rule.onNodeWithTag("screen_home").assertIsDisplayed()
     }
 
     @Test
     fun themeChoiceIsAppliedAndPersisted() {
-        rule.onNodeWithTag("action_settings").performClick()
+        rule.onNodeWithTag("nav_settings").performClick()
         rule.onNodeWithTag("theme_dark").performClick()
         rule.waitUntil(timeoutMillis = 5_000) { runBlocking { settings.settings.first().themeMode } == ThemeMode.DARK }
         assertEquals(ThemeMode.DARK, runBlocking { settings.settings.first().themeMode })

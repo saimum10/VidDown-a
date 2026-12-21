@@ -166,7 +166,7 @@ class Phase5BrowserTest {
 
     @Test
     fun javascriptAndSearchEngineControlsReallyChangeTheSettings() {
-        rule.onNodeWithTag("action_settings").performClick()
+        rule.onNodeWithTag("nav_settings").performClick()
         waitForTag(UiTags.SETTINGS_JAVASCRIPT)
         rule.onNodeWithTag(UiTags.SETTINGS_JAVASCRIPT).performScrollTo().performClick()
         rule.waitUntil(5_000) { !runBlocking { container.settings.settings.first() }.javascriptEnabled }

@@ -11,11 +11,13 @@ import com.viddown.engine.api.SubtitleOption
  *  * [codec]: "avc" (H.264), "hevc" (H.265), "vp9" or "av1".
  *  * [container]: "mp4", "webm" or "mkv".
  *  * [subtitleLang]: language code of a subtitle file to save next to the video.
+ *  * [embedThumbnail]: put the video's thumbnail into the saved file (MP4).
  */
 data class AdvancedOptions(
     val codec: String? = null,
     val container: String? = null,
     val subtitleLang: String? = null,
+    val embedThumbnail: Boolean = true,
 ) {
     /**
      * The format as it is to be downloaded. Two streams that VidDown merges itself are copied (not re-encoded) into whatever container

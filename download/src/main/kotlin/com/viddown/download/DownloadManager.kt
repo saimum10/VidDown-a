@@ -66,6 +66,8 @@ class DownloadManager(
      * headers kept in memory are only a fallback for Referer-like headers. Null = nothing is refreshed.
      */
     private val refreshHeaders: ((pageUrl: String?, url: String) -> Map<String, String>)? = null,
+    /** Adds [DownloadTask.thumbnailUrl] to the finished file. Must not throw for an ordinary failure. */
+    private val embedThumbnail: suspend (DownloadTask, File) -> Unit = { _, _ -> },
 ) {
     private val lock = Mutex()
     private val running = HashMap<String, Job>()
@@ -161,6 +163,7 @@ class DownloadManager(
         listedWith: EngineId? = null,
         /** Language code of a subtitle file to save next to the video; null for none. */
         subtitleLang: String? = null,
+        thumbnailUrl: String? = null,
     ): EnqueueResult {
         val engine = when (val r = engines.engineForUrl(request.url)) {
             is EngineResult.Failure -> return EnqueueResult.Rejected(r.error)
@@ -181,6 +184,7 @@ class DownloadManager(
             totalBytes = format?.takeIf { !it.sizeIsEstimate }?.sizeBytes?.takeIf { it > 0 },
             createdAtMillis = clock(),
             subtitleLang = subtitleLang?.takeIf { it.isNotBlank() },
+            thumbnailUrl = thumbnailUrl?.takeIf { it.isNotBlank() },
         )
         if (request.headers.isNotEmpty()) headers[id] = request.headers
         lock.withLock {
@@ -487,6 +491,9 @@ class DownloadManager(
         setLive(task.id, LiveProgress(null, null, "Saving"))
         if (task.state != DownloadState.PROCESSING) task = move(task, DownloadState.PROCESSING)
 
+        if (task.thumbnailUrl != null) embedThumbnail(task, file)
+        val savedSize = file.length() // the cover art makes the file a little larger
+
         val name = FileNames.sanitize(file.name)
         val mime = MediaMimeTypes.forExtension(FileNames.extensionOf(name))
         when (val result = output.publish(file, name, mime)) {
@@ -496,8 +503,8 @@ class DownloadManager(
                 // The file is saved: record it even if a cancel arrives right now.
                 val done = task.transitionTo(DownloadState.COMPLETED).copy(
                     outputPath = result.location,
-                    bytesDownloaded = event.sizeBytes,
-                    totalBytes = event.sizeBytes,
+                    bytesDownloaded = savedSize,
+                    totalBytes = savedSize,
                     title = task.title?.takeIf { it.isNotBlank() } ?: result.displayName,
                     error = null,
                 )

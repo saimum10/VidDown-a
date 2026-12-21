@@ -17,6 +17,11 @@
     <string name="loading">Loading</string>
     <string name="error_try_again_later">Please try again. If it keeps happening, restart the app.</string>
 
+    <string name="home_search_input_hint">Search or insert URL</string>
+    <string name="home_copied_link">Link you copied</string>
+    <string name="quality_advanced_thumbnail">Embed thumbnail</string>
+    <string name="quality_advanced_thumbnail_note">Saved inside MP4 videos</string>
+    <string name="home_search_hint">Search to download</string>
     <string name="home_address_hint">Web address or search</string>
     <string name="home_active_downloads">Active downloads</string>
     <string name="home_no_active">No downloads are running.</string>
