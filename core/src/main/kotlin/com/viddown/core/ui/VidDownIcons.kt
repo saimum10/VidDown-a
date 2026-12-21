@@ -10,6 +10,7 @@ import com.viddown.core.R
 object VidDownIcons {
     @DrawableRes val Home = R.drawable.vd_ic_home
     @DrawableRes val Browser = R.drawable.vd_ic_browser
+    @DrawableRes val Download = R.drawable.vd_ic_download
     @DrawableRes val Downloads = R.drawable.vd_ic_downloads
     @DrawableRes val Library = R.drawable.vd_ic_library
     @DrawableRes val Settings = R.drawable.vd_ic_settings
