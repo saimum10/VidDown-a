@@ -3,14 +3,22 @@ name: release
 # Builds one debug and one release APK per ABI (arm64-v8a, armeabi-v7a, x86, x86_64) and attaches them to a DRAFT GitHub release. It never publishes by itself:
 # a person reviews the draft and presses "Publish". Ordinary commits never trigger it.
 # Trigger: push a tag like v0.1.0, or run it manually and give the version.
+# The release tag IS the app version: v0.1.6 -> versionName 0.1.6, versionCode 106 (major*10000 + minor*100 + patch). It is passed to
+# Gradle (-PversionName / -PversionCode), so version.properties is NOT used for release builds. A manual run can set the optional
+# version_code input to choose the versionCode itself (it must go up with every release that is installed over an older one).
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Release tag to create, for example v0.1.0"
+        description: "Release tag to create, for example v0.1.0. It is also the app version (versionName 0.1.0)."
         required: true
+        type: string
+      version_code:
+        description: "Optional app versionCode (whole number, 1 or higher). Empty = calculated from the tag: major*10000 + minor*100 + patch."
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -34,6 +42,33 @@ jobs:
             echo "::error::Version '$VERSION' is not valid. Use the form v0.1.6 (or v0.1.6-rc.1): no spaces, no backslash, no other characters."
             exit 1
           fi
+      - name: Derive the app version from the release tag
+        id: appver
+        env:
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+          CODE_INPUT: ${{ github.event.inputs.version_code }}
+        run: |
+          set -euo pipefail
+          name="${VERSION#v}"                      # v0.1.6-rc.1 -> 0.1.6-rc.1 (shown in About and in the APK)
+          core="${name%%-*}"                       # 0.1.6
+          IFS=. read -r major minor patch <<< "$core"
+          if [ "$major" -gt 99 ] || [ "$minor" -gt 99 ] || [ "$patch" -gt 99 ]; then
+            echo "::error::Version '$VERSION': major, minor and patch must each be 99 or lower to calculate the versionCode. Use the version_code input of the manual run instead."
+            [ -n "$CODE_INPUT" ] || exit 1
+          fi
+          if [ -n "$CODE_INPUT" ]; then
+            if ! printf '%s' "$CODE_INPUT" | grep -Eq '^[1-9][0-9]{0,8}$'; then
+              echo "::error::version_code '$CODE_INPUT' is not valid: use a whole number from 1 to 999999999."
+              exit 1
+            fi
+            code="$CODE_INPUT"
+          else
+            code=$(( 10#$major * 10000 + 10#$minor * 100 + 10#$patch ))
+          fi
+          [ "$code" -ge 1 ] || { echo "::error::The calculated versionCode is $code; it must be 1 or higher (a tag like v0.0.0 needs the version_code input)."; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "App version: versionName=$name versionCode=$code"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Require the Android project
         run: |
@@ -106,17 +141,29 @@ jobs:
           SIGNED: ${{ steps.sign.outputs.signed }}
           ABIS: ${{ steps.abis.outputs.list }}
           VERSION: ${{ github.event.inputs.version || github.ref_name }}
+          APP_VERSION_NAME: ${{ steps.appver.outputs.name }}
+          APP_VERSION_CODE: ${{ steps.appver.outputs.code }}
         run: |
           set -euo pipefail
           mkdir -p dist
+          # aapt2 (Android SDK build-tools on the runner) reads the version back out of every finished APK; without it the check is skipped.
+          AAPT2="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n 1 || true)"
+          [ -n "$AAPT2" ] || echo "::warning::aapt2 not found: the version inside the APKs is not double-checked."
           for abi in ${ABIS//,/ }; do
             echo "::group::Gradle build for $abi"
             rm -rf app/build/outputs/apk
-            ./gradlew --stacktrace :app:assembleDebug :app:assembleRelease -PnativeDir=build/native -PnativeAbis="$abi" -PsourceRepoUrl="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+            ./gradlew --stacktrace :app:assembleDebug :app:assembleRelease -PnativeDir=build/native -PnativeAbis="$abi" -PversionName="$APP_VERSION_NAME" -PversionCode="$APP_VERSION_CODE" -PsourceRepoUrl="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
             echo "::endgroup::"
             found=0
             for f in $(find app/build/outputs/apk -name '*.apk'); do
               variant="$(basename "$(dirname "$f")")"      # debug or release
+              if [ -n "$AAPT2" ]; then
+                badge="$("$AAPT2" dump badging "$f" | grep -m1 '^package:' || true)"
+                case "$badge" in
+                  *"versionCode='$APP_VERSION_CODE'"*"versionName='$APP_VERSION_NAME'"*) ;;
+                  *) echo "::error::$f does not carry versionName $APP_VERSION_NAME / versionCode $APP_VERSION_CODE. Found: $badge"; exit 1 ;;
+                esac
+              fi
               if [ "$variant" = "release" ] && [ "$SIGNED" != "true" ]; then suffix="-UNSIGNED"; else suffix=""; fi
               cp "$f" "dist/viddown-${VERSION}-${variant}-${abi}${suffix}.apk"
               found=$((found + 1))
@@ -129,6 +176,8 @@ jobs:
           SIGNED: ${{ steps.sign.outputs.signed }}
           ABIS: ${{ steps.abis.outputs.list }}
           VERSION: ${{ github.event.inputs.version || github.ref_name }}
+          APP_VERSION_NAME: ${{ steps.appver.outputs.name }}
+          APP_VERSION_CODE: ${{ steps.appver.outputs.code }}
         run: |
           set -euo pipefail
           cp build/native/BUILD_INFO.native.json dist/BUILD_INFO.native.json
@@ -137,6 +186,8 @@ jobs:
           cat > dist/BUILD_INFO.app.json <<JSON
           {
             "version": "${VERSION}",
+            "version_name": "${APP_VERSION_NAME}",
+            "version_code": ${APP_VERSION_CODE},
             "app_commit": "${GITHUB_SHA}",
             "workflow_run": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
             "release_apk_signed": ${SIGNED},

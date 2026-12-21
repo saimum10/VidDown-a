@@ -30,6 +30,11 @@ import kotlinx.coroutines.flow.map
 
 /** Manual dependency container (no DI framework: the object graph is small). Everything is created lazily. */
 class AppContainer(private val context: Context) {
+    init {
+        // One User-Agent and one cookie store (the in-app browser's) for every request of the app, before anything can make one.
+        AppIdentity.install(context)
+    }
+
     val settings: SettingsRepository by lazy { createSettingsRepository(context) }
     val database: VidDownDatabase by lazy { VidDownDatabase.create(context) }
     val downloads: DownloadRepository by lazy { DownloadRepository(database.downloadDao()) }
@@ -67,12 +72,14 @@ class AppContainer(private val context: Context) {
             settings = settings.settings.map { ManagerSettings(it.maxSimultaneousDownloads, it.wifiOnly) }.distinctUntilChanged(),
             network = connectivity.state,
             scope = appScope,
+            // Every run (first try, retry, recovery) asks the browser's store again for the User-Agent and the cookies of its address.
+            refreshHeaders = { pageUrl, url -> AppIdentity.requestHeaders(pageUrl, url) },
         )
     }
 
     val linkDownloader: LinkDownloader by lazy {
-        // Only the Cookie of the in-app browser is added to a pasted link (the User-Agent and Referer of a page are not).
-        LinkDownloader(engineSelector, downloadManager, { url -> browser.requestHeaders(null, url).filterKeys { it.equals("Cookie", ignoreCase = true) } }) {
+        // A pasted link gets the same identity as a page: the app's one User-Agent and the in-app browser's cookies for that link's site.
+        LinkDownloader(engineSelector, downloadManager, { url -> AppIdentity.requestHeaders(null, url) }) {
             settings.settings.first()
         }
     }
@@ -82,7 +89,7 @@ class AppContainer(private val context: Context) {
 
     /** The browser's download flow: inspect with the selected engine, show its real formats, queue the choice. */
     val mediaDownloader: MediaDownloader by lazy {
-        MediaDownloader(engineSelector, downloadManager, { settings.settings.first() }) { pageUrl, url -> browser.requestHeaders(pageUrl, url) }
+        MediaDownloader(engineSelector, downloadManager, { settings.settings.first() }) { pageUrl, url -> AppIdentity.requestHeaders(pageUrl, url) }
     }
 
     val downloadRuntime: DownloadRuntime by lazy { DownloadRuntime(context, appScope, { downloadManager }, settings) }
@@ -93,6 +100,7 @@ class VidDownApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppIdentity.install(this)
         Notifications.ensureChannels(this)
         container.downloadRuntime.start()
     }

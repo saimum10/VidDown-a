@@ -3,12 +3,15 @@ package com.viddown.engine.ytdlp
 import com.viddown.engine.api.DownloadError
 import com.viddown.engine.api.ErrorKind
 import com.viddown.engine.api.MediaRequest
+import com.viddown.engine.api.RequestIdentity
 import com.viddown.engine.api.StreamKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class MergePlannerTest {
@@ -57,6 +60,10 @@ class ProgressParserTest {
 }
 
 class YtDlpArgsTest {
+    @Before fun installIdentity() = RequestIdentity.install("AppUA/1.0", null)
+
+    @After fun resetIdentity() = RequestIdentity.reset()
+
     private val request = MediaRequest(
         url = "https://site.test/watch?v=1",
         headers = mapOf("Referer" to "https://site.test/", "Cookie" to "secret=1", "User-Agent" to "UA", "Authorization" to "Bearer x"),
@@ -73,10 +80,24 @@ class YtDlpArgsTest {
     fun forwardsOnlyHarmlessHeadersAndNeverCookiesOrCredentials() {
         val joined = YtDlpArgs.inspect(request).joinToString(" ")
         assertTrue(joined.contains("Referer:https://site.test/"))
-        assertTrue(joined.contains("User-Agent:UA"))
+        assertTrue(joined.contains("User-Agent:AppUA/1.0"))
+        assertFalse("the app has one User-Agent: the one in the request is not used", joined.contains("User-Agent:UA"))
         assertFalse(joined.contains("secret"))
         assertFalse(joined.contains("Bearer"))
         assertFalse(joined.contains("no-check-certificate"))
+    }
+
+    @Test
+    fun everyCommandCarriesTheAppsOneUserAgentExactlyOnce() {
+        val plain = MediaRequest("https://site.test/v")
+        for (args in listOf(
+            YtDlpArgs.inspect(plain),
+            YtDlpArgs.playlist(plain, 5),
+            YtDlpArgs.download(plain, "18", "/dir", "vd-stage-1.%(ext)s"),
+            YtDlpArgs.subtitle(plain, "en", "/dir", "vd-sub"),
+        )) {
+            assertEquals(1, args.count { it == "User-Agent:AppUA/1.0" })
+        }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.viddown.engine.newpipe
 
+import com.viddown.engine.api.RequestIdentity
 import com.viddown.engine.api.DownloadError
 import com.viddown.engine.api.EngineId
 import com.viddown.engine.api.FileNames
@@ -31,7 +32,8 @@ import kotlinx.coroutines.launch
  */
 internal class DirectFileProbe(
     private val transport: HttpTransport,
-    private val userAgent: String = StreamTransfer.NEWPIPE_USER_AGENT,
+    /** Null = the app's one User-Agent ([RequestIdentity.userAgent]). */
+    private val userAgent: String? = null,
 ) {
     sealed interface Result {
         /** [name] is the file name to save as, with an extension when one could be told. [sizeBytes] is null when the server did not say. */
@@ -72,7 +74,7 @@ internal class DirectFileProbe(
     }
 
     private suspend fun probe(request: MediaRequest, head: Boolean): Probe {
-        val headers = headersFor(request.headers).toMutableMap()
+        val headers = headersFor(request.url, request.headers).toMutableMap()
         if (!head) headers["Range"] = "bytes=0-0"
         val call = try {
             transport.newCall(HttpRequest(request.url, if (head) "HEAD" else "GET", headers))
@@ -97,12 +99,12 @@ internal class DirectFileProbe(
     }
 
     /** The browser's own headers (Referer, Cookie, User-Agent) are sent: the file was found with them. Range and the like are ours. */
-    private fun headersFor(taskHeaders: Map<String, String>): Map<String, String> {
+    private fun headersFor(url: String, taskHeaders: Map<String, String>): Map<String, String> {
         val out = LinkedHashMap<String, String>()
-        out["User-Agent"] = userAgent
+        out["User-Agent"] = userAgent ?: RequestIdentity.userAgentFor(url)
         out["Accept"] = "*/*"
         for ((name, value) in taskHeaders) {
-            if (name.lowercase() in MANAGED_HEADERS) continue
+            if (name.lowercase() in MANAGED_HEADERS || name.equals("User-Agent", ignoreCase = true)) continue
             out.keys.removeAll { it.equals(name, ignoreCase = true) }
             out[name] = value
         }

@@ -55,6 +55,7 @@ class WebViewController {
         if (url == lastUrl && now - lastAt < 1_000) return
         lastUrl = url
         lastAt = now
+        BrowserWebViews.applyUserAgentFor(v, url)
         v.loadUrl(url)
     }
 

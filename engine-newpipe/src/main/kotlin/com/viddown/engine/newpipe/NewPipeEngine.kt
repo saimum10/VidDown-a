@@ -52,7 +52,9 @@ import kotlinx.coroutines.withContext
  *  * Playlists of videos: the list is read ([inspectPlaylist], at most 100 videos) and every chosen video is then read and downloaded as
  *    a single video of its own. Nothing of a playlist is downloaded as a whole.
  *  * Streaming playlists (HLS/DASH), live streams, DRM and anything behind a login, payment, age check or region lock are reported
- *    as such. Nothing is bypassed, nobody is signed in, and no browser cookies are sent to the extractor or to a site's stream host.
+ *    as such. Nothing is bypassed and VidDown signs in nowhere itself. The app's one User-Agent and the in-app browser's cookie store
+ *    are used for every request (the cookie interceptor of the HTTP client asks the store for each address and sends a site's cookies
+ *    to that site only).
  *  * It never starts Python, never touches yt-dlp and never retries with a different engine. FFmpeg is only a helper that runs
  *    after both streams have arrived.
  *  * The chosen format is re-extracted when the download starts (stream addresses expire), and found again by its id. If the site
@@ -221,8 +223,8 @@ class NewPipeEngine(
 
         val fileName = outputName(task.title ?: media.title, stream)
         val source = StreamTransfer.Source(url = url, fileName = fileName, sizeHint = stream.sizeBytes)
-        // Cookies and other browser headers of the task are NOT forwarded: the stream host is a third party and the extractor
-        // works anonymously, so none of them are needed or wanted there.
+        // The task's own headers are not forwarded to a stream host (a third party). The transfer still carries the app's one
+        // User-Agent, and the cookie interceptor adds the browser's cookies for the stream host's own site (normally none).
         return StreamTransfer(transport, retryPolicy, chunkBytes, nowMs = nowMs).run(source, dir, emit)
     }
 
@@ -441,7 +443,7 @@ class NewPipeEngine(
         val extension = stream.container?.takeIf { it.isNotBlank() }
             ?: MediaMimeTypes.extensionFor(stream.mimeType)
             ?: if (stream.role == StreamRole.AUDIO_ONLY) "m4a" else "mp4"
-        // Cookies and other browser headers are NOT forwarded: the stream host is a third party and the extractor works anonymously.
+        // The task's own headers are not forwarded to a stream host; User-Agent and the host's own cookies come from the app's identity.
         val source = StreamTransfer.Source(url = url, fileName = FileNames.withExtension(stem, extension), sizeHint = sizeHint)
         return when (val r = StreamTransfer(transport, retryPolicy, chunkBytes, nowMs = nowMs).run(source, subDir, emit)) {
             is DownloadEvent.Completed -> {

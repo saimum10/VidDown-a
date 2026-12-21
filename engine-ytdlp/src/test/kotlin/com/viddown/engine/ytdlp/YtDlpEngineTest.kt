@@ -8,6 +8,7 @@ import com.viddown.engine.api.EngineResult
 import com.viddown.engine.api.ErrorKind
 import com.viddown.engine.api.FormatOption
 import com.viddown.engine.api.MediaRequest
+import com.viddown.engine.api.RequestIdentity
 import com.viddown.engine.api.StreamKind
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -158,6 +159,115 @@ class YtDlpEngineTest {
         assertTrue(cookieText!!.contains("\tsid\tabc\n"))
         assertFalse(cookieText!!.contains("Bearer"))
         assertFalse(File(cookiePath!!).exists())
+    }
+
+    @Test
+    fun whenTheAppHasABrowserStoreItIsTheOnlySourceOfCookiesAndIsAskedForTheRequestsOwnAddress() = runBlocking {
+        val asked = CopyOnWriteArrayList<String>()
+        RequestIdentity.install("AppUA", com.viddown.engine.api.CookieSource { url -> asked += url; if (url.contains("site.test")) "fresh=1" else "other-site=1" })
+        try {
+            var cookieText: String? = null
+            val tools = FakeTools { tool, args ->
+                val at = args.indexOf("--cookies")
+                if (tool == Tool.YT_DLP && at >= 0) cookieText = File(args[at + 1]).readText()
+                DoneProcess(listing)
+            }
+            val request = MediaRequest("https://www.site.test/v/1", headers = mapOf("Cookie" to "old=1"))
+            assertTrue(YtDlpEngine(tools, idleTimeoutMs = 0, cookieDir = dir).inspect(request) is EngineResult.Success)
+            // the store is asked about this site only (its bare domain, www and the request's own path), never about another site
+            assertTrue(asked.isNotEmpty() && asked.all { it.contains("site.test") })
+            assertTrue(asked.contains("https://www.site.test/v/1"))
+            assertTrue(cookieText!!.contains("\tfresh\t1\n"))
+            assertFalse("the copy that came with the request is not used", cookieText!!.contains("old"))
+            assertFalse(cookieText!!.contains("other-site"))
+            // nothing in the store: no cookie file at all, even though the request still carries an old copy
+            RequestIdentity.install("AppUA", com.viddown.engine.api.CookieSource { null })
+            val tools2 = FakeTools { _, _ -> DoneProcess(listing) }
+            assertTrue(YtDlpEngine(tools2, idleTimeoutMs = 0, cookieDir = dir).inspect(request) is EngineResult.Success)
+            assertFalse(tools2.started.last().second.contains("--cookies"))
+        } finally {
+            RequestIdentity.reset()
+        }
+    }
+
+    private class RecordingStore(val cookies: Map<String, String>) : com.viddown.engine.api.CookieSource {
+        val stored = CopyOnWriteArrayList<Pair<String, String>>()
+        override fun cookieHeaderFor(url: String): String? {
+            val host = url.substringAfter("://").substringBefore('/')
+            return cookies.entries.filter { host == it.key || host.endsWith("." + it.key) }.joinToString("; ") { it.value }.ifEmpty { null }
+        }
+        override fun storeCookie(url: String, setCookie: String) { stored += url to setCookie }
+    }
+
+    @Test
+    fun theCookieFileCarriesTheDomainsOfTheWholeSignInNotOnlyTheLinksOwn() = runBlocking {
+        val store = RecordingStore(mapOf("youtube.com" to "YSC=y; SAPISID=s", "google.com" to "SID=g", "other.test" to "o=1"))
+        RequestIdentity.install("AppUA", store)
+        try {
+            var cookieText: String? = null
+            val tools = FakeTools { tool, args ->
+                val at = args.indexOf("--cookies")
+                if (tool == Tool.YT_DLP && at >= 0) cookieText = File(args[at + 1]).readText()
+                DoneProcess(listing)
+            }
+            assertTrue(YtDlpEngine(tools, idleTimeoutMs = 0, cookieDir = dir).inspect(MediaRequest("https://youtu.be/abc")) is EngineResult.Success)
+            val text = cookieText!!
+            assertTrue(text.contains(".youtube.com\tTRUE\t/\t"))
+            assertTrue(text.contains("\tSAPISID\ts\n"))
+            assertTrue(text.contains(".google.com\tTRUE\t/\t"))
+            assertTrue(text.contains("\tSID\tg\n"))
+            assertFalse(text.contains("other"))
+        } finally {
+            RequestIdentity.reset()
+        }
+    }
+
+    @Test
+    fun cookiesThatYtDlpChangedDuringTheRunGoBackToTheBrowserStoreAndNothingIsRemoved() = runBlocking {
+        val store = RecordingStore(mapOf("site.test" to "PSIDTS=old; keep=same"))
+        RequestIdentity.install("AppUA", store)
+        try {
+            val tools = FakeTools { tool, args ->
+                val at = args.indexOf("--cookies")
+                if (tool == Tool.YT_DLP && at >= 0) {
+                    val file = File(args[at + 1])
+                    // what yt-dlp saves at the end of a run: one cookie rotated, one new, one gone, one for a stranger
+                    file.writeText(
+                        "# Netscape HTTP Cookie File\n" +
+                            "#HttpOnly_.site.test\tTRUE\t/\tTRUE\t2000000000\tPSIDTS\trotated\n" +
+                            ".site.test\tTRUE\t/\tTRUE\t0\tfresh\tnew\n" +
+                            ".stranger.test\tTRUE\t/\tTRUE\t0\tx\ty\n",
+                    )
+                }
+                DoneProcess(listing)
+            }
+            assertTrue(YtDlpEngine(tools, idleTimeoutMs = 0, cookieDir = dir).inspect(MediaRequest("https://www.site.test/v/1")) is EngineResult.Success)
+            val lines = store.stored.map { it.second }
+            assertEquals(2, lines.size)
+            assertTrue(lines.any { it.startsWith("PSIDTS=rotated; Domain=site.test; Path=/; Secure; HttpOnly; Expires=") })
+            assertTrue(lines.contains("fresh=new; Domain=site.test; Path=/; Secure"))
+            assertTrue(store.stored.all { it.first.startsWith("https://site.test/") })
+            // the file is gone afterwards
+            assertEquals(0, dir.listFiles()!!.count { it.name.startsWith("vd-cookies-") })
+        } finally {
+            RequestIdentity.reset()
+        }
+    }
+
+    @Test
+    fun googleSitesGetTheirPlainChromeAgentOnTheCommandLine() = runBlocking {
+        RequestIdentity.install("Mozilla/5.0 (Linux; Android 13; wv) Version/4.0 Chrome/131.0.1.1 Mobile Safari/537.36 [FB_IAB/FB4A;]", null)
+        try {
+            val tools = FakeTools { _, _ -> DoneProcess(listing) }
+            YtDlpEngine(tools, idleTimeoutMs = 0, cookieDir = dir).inspect(MediaRequest("https://www.youtube.com/watch?v=1"))
+            val google = tools.started.last().second.joinToString(" ")
+            assertTrue(google.contains("User-Agent:Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36") || google.contains("Chrome/131.0.0.0"))
+            assertFalse(google.contains("FB_IAB"))
+            YtDlpEngine(tools, idleTimeoutMs = 0, cookieDir = dir).inspect(MediaRequest("https://www.site.test/v/1"))
+            assertTrue(tools.started.last().second.joinToString(" ").contains("FB_IAB"))
+        } finally {
+            RequestIdentity.reset()
+        }
     }
 
     @Test

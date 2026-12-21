@@ -1,5 +1,6 @@
 package com.viddown.engine.newpipe
 
+import com.viddown.engine.api.RequestIdentity
 import com.viddown.engine.api.DownloadError
 import com.viddown.engine.api.DownloadEvent
 import com.viddown.engine.direct.Classification
@@ -50,7 +51,8 @@ class StreamTransfer(
     private val transport: HttpTransport,
     private val retryPolicy: RetryPolicy = RetryPolicy.DEFAULT,
     private val chunkBytes: Long = DEFAULT_CHUNK_BYTES,
-    private val userAgent: String = NEWPIPE_USER_AGENT,
+    /** Null = the app's one User-Agent ([RequestIdentity.userAgent]), read for every request. */
+    private val userAgent: String? = null,
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
     private val progressIntervalMs: Long = 250,
 ) {
@@ -348,10 +350,12 @@ class StreamTransfer(
 
     private fun headersFor(s: State, offset: Long, lastByte: Long): Map<String, String> {
         val out = LinkedHashMap<String, String>()
-        out["User-Agent"] = userAgent
+        out["User-Agent"] = userAgent ?: RequestIdentity.userAgentFor(s.source.url)
         out["Accept"] = "*/*"
         for ((name, value) in s.source.headers) {
-            if (name.lowercase() in managedHeaders) continue
+            // One User-Agent for the whole app: a task never brings its own. Its Cookie is only a copy of the browser's store
+            // for the first address; the transport's cookie interceptor asks the store again for every request and redirect.
+            if (name.lowercase() in managedHeaders || name.equals("User-Agent", ignoreCase = true)) continue
             out.keys.removeAll { it.equals(name, ignoreCase = true) }
             out[name] = value
         }
@@ -378,12 +382,6 @@ class StreamTransfer(
 
     companion object {
         const val DEFAULT_CHUNK_BYTES: Long = 10L * 1024 * 1024
-
-        /**
-         * A browser-like agent, as the extractor itself needs: several sites answer unknown agents with a different page or with
-         * a refusal. This is the same convention NewPipe's own downloader follows.
-         */
-        const val NEWPIPE_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0"
 
         internal const val PART_NAME = "download.part"
         internal const val META_NAME = "download.part.meta"

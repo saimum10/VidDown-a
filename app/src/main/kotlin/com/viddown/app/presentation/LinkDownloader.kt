@@ -95,7 +95,7 @@ sealed interface LinkState {
 class LinkDownloader(
     private val engines: com.viddown.engine.selector.EngineSelector,
     private val manager: DownloadManager,
-    /** Headers to send for [url] (the Cookie of the in-app browser for that site). Nothing by default: a link is read anonymously. */
+    /** Headers to send for [url]: the app's one User-Agent and the in-app browser's cookies for that link's site only (AppIdentity). Nothing by default (tests). */
     private val requestHeaders: (url: String) -> Map<String, String> = { emptyMap() },
     private val settings: suspend () -> AppSettings,
 ) {

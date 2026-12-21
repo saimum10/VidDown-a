@@ -1,6 +1,9 @@
 package com.viddown.engine.ytdlp
 
 import com.viddown.engine.api.BrowserCookies
+import com.viddown.engine.api.CookieWriteBack
+import com.viddown.engine.api.StoredCookie
+import com.viddown.engine.api.RequestIdentity
 import com.viddown.engine.api.DownloadEngine
 import com.viddown.engine.api.DownloadError
 import com.viddown.engine.api.DownloadEvent
@@ -40,9 +43,12 @@ import kotlinx.coroutines.withContext
  *    FFmpeg by stream copy; MPEG-TS from HLS is remuxed; the result is checked with ffprobe. [DownloadEvent.Completed] comes only
  *    after all of that succeeded.
  *  * Cancelling the collector kills the running process. There is no fallback to another engine and no re-encoding.
- *  * Cookies: when a request carries the Cookie header of the in-app browser, it is written to a private temporary Netscape cookie file
- *    for the duration of ONE yt-dlp run (--cookies), for the site's own domain only, and the file is deleted afterwards. Nothing else of
- *    that kind is passed on (no Authorization), nothing is logged, nothing signs in and no access restriction is bypassed.
+ *  * Cookies: the cookies the in-app browser's store holds for the request's site and for the other domains of the same sign-in
+ *    ([com.viddown.engine.api.SiteFamilies]), with domain, path and Secure rebuilt ([com.viddown.engine.api.CookieProbe]), are written
+ *    to a private temporary Netscape cookie file for the duration of ONE yt-dlp run (--cookies). Afterwards the file is read once more:
+ *    the cookies that yt-dlp changed (a rotated session cookie) go back to the browser's store ([CookieWriteBack]), and the file is
+ *    deleted. Nothing else of that kind is passed on (no Authorization), nothing is logged, nothing signs in and no access
+ *    restriction is bypassed.
  */
 class YtDlpEngine(
     private val tools: NativeTools,
@@ -153,13 +159,23 @@ class YtDlpEngine(
 
     /**
      * Runs [block] with the path of a private temporary cookie file holding the cookies of [request] (see [BrowserCookies]), or with
-     * null when the request has none. The file is owner-only and is deleted when [block] ends, however it ends. If it cannot be written
-     * the run goes on without cookies: nothing is ever put on a command line instead.
+     * null when the request has none. The file is owner-only and is deleted when [block] ends, however it ends. Before that, the
+     * cookies that yt-dlp changed in it are handed back to the browser's store. If the file cannot be written the run goes on
+     * without cookies: nothing is ever put on a command line instead.
      */
     private suspend fun <T> withCookieFile(request: MediaRequest, block: suspend (cookieFile: String?) -> T): T {
-        val header = BrowserCookies.headerOf(request.headers) ?: return block(null)
-        val content = BrowserCookies.toNetscapeFile(header, request.url, System.currentTimeMillis() / 1000 + COOKIE_LIFETIME_SECONDS)
-            ?: return block(null)
+        // The cookies are asked from the in-app browser's store NOW (so a retry after a failure or an app restart uses the current
+        // ones), for the site of this request and the other domains of its sign-in. Only when the app has no store (JVM tests) is a
+        // Cookie header of the request used.
+        val expiresAt = System.currentTimeMillis() / 1000 + COOKIE_LIFETIME_SECONDS
+        val cookies: List<StoredCookie> =
+            if (RequestIdentity.hasCookieSource) {
+                RequestIdentity.storedCookiesFor(request.url, expiresAt)
+            } else {
+                BrowserCookies.headerOf(request.headers)?.let { BrowserCookies.toStoredCookies(it, request.url, expiresAt) }.orEmpty()
+            }
+        if (cookies.isEmpty()) return block(null)
+        val content = BrowserCookies.toNetscapeFile(cookies) ?: return block(null)
         sweepStaleCookieFiles()
         val file = try {
             File.createTempFile(COOKIE_FILE_PREFIX, ".txt", cookieDir)
@@ -179,7 +195,26 @@ class YtDlpEngine(
         return try {
             block(if (written) file.absolutePath else null)
         } finally {
+            if (written) keepChangedCookies(file, request.url, cookies)
             file.delete()
+        }
+    }
+
+    /**
+     * yt-dlp saves its cookie jar into the file when it ends. What a site changed in it during the run (YouTube rotates its session
+     * cookies) goes back to the browser's store, so the browser and the next run do not keep an old copy. Never removes anything and
+     * never fails the run.
+     */
+    private fun keepChangedCookies(file: File, url: String, before: List<StoredCookie>) {
+        if (!RequestIdentity.hasCookieSource) return
+        try {
+            if (!file.isFile || file.length() == 0L || file.length() > MAX_COOKIE_FILE_BYTES) return
+            val after = BrowserCookies.parseNetscapeFile(file.readText())
+            for ((storeUrl, line) in CookieWriteBack.forStore(url, before, after, System.currentTimeMillis() / 1000)) {
+                RequestIdentity.storeCookie(storeUrl, line)
+            }
+        } catch (e: Exception) {
+            // keeping cookies is a convenience: the download result does not depend on it
         }
     }
 
@@ -588,6 +623,7 @@ class YtDlpEngine(
         const val SUBTITLE_TIMEOUT_MS = 120_000L
         const val COOKIE_FILE_PREFIX = "vd-cookies-"
         const val COOKIE_LIFETIME_SECONDS = 365L * 24 * 60 * 60
+        const val MAX_COOKIE_FILE_BYTES = 2L * 1024 * 1024
         const val STALE_COOKIE_FILE_MS = 60L * 60_000
         val SUBTITLE_EXTENSIONS = setOf("srt", "vtt", "ass")
     }

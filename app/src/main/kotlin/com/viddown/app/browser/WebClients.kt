@@ -23,7 +23,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
-import com.viddown.browser.BrowserUserAgent
+import com.viddown.engine.api.RequestIdentity
 import com.viddown.browser.ResourceEvidence
 import com.viddown.browser.UrlDecision
 import com.viddown.browser.UrlPolicy
@@ -63,10 +63,13 @@ class TabWebViewClient(
     private var lastFallbackAt = 0L
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-        if (!LINK_CHECKS_ENABLED) return !passesWithoutChecks(request.url.toString())
+        if (!LINK_CHECKS_ENABLED) {
+            if (!passesWithoutChecks(request.url.toString())) return true
+            return switchUserAgent(view, request)
+        }
         val decision = UrlPolicy.decide(request.url.toString())
         return when (decision) {
-            UrlDecision.Load -> false
+            UrlDecision.Load -> switchUserAgent(view, request)
             is UrlDecision.WebFallback -> {
                 // Only the page itself is sent to its web version: a frame inside a page must never take over the tab.
                 if (request.isForMainFrame) openWebVersion(view, decision)
@@ -89,6 +92,20 @@ class TabWebViewClient(
                 true
             }
         }
+    }
+
+    /**
+     * Google refuses to sign in inside what looks like an embedded WebView, so its own sites get a plain Chrome User-Agent and every
+     * other site the app's one ([RequestIdentity.userAgentFor]). A WebView applies a new User-Agent only to the NEXT navigation, so
+     * when a page (or a redirect) leads to the other kind of site, the same address is loaded again with the right string and this
+     * navigation is dropped. Returns true in that case. Only a plain GET of the page itself is redone; a form post is left alone.
+     */
+    private fun switchUserAgent(view: WebView, request: WebResourceRequest): Boolean {
+        if (!request.isForMainFrame || !request.method.equals("GET", ignoreCase = true)) return false
+        val url = request.url.toString()
+        if (!BrowserWebViews.applyUserAgentFor(view, url)) return false
+        view.loadUrl(url)
+        return true
     }
 
     /**
@@ -146,6 +163,8 @@ class TabWebViewClient(
 
     override fun onPageFinished(view: WebView, url: String?) {
         val u = url ?: return
+        // A sign-in that has just finished must survive the app being killed: the WebView writes its cookies to disk lazily.
+        CookieFlush.soon()
         hub.tabs.onPageFinished(tabId, u, view.title)
         host.onPageFinished(tabId, u, view.title)
         host.onNavigationState(tabId, view.canGoBack(), view.canGoForward())
@@ -240,6 +259,17 @@ class TabChromeClient(
 }
 
 object BrowserWebViews {
+    /**
+     * Gives [view] the User-Agent that fits the site of [url] ([RequestIdentity.userAgentFor]). Returns true when the string changed
+     * (the caller then has to start its navigation again: a WebView only uses a new string for the next one).
+     */
+    fun applyUserAgentFor(view: WebView, url: String): Boolean {
+        val wanted = RequestIdentity.userAgentFor(url)
+        if (view.settings.userAgentString == wanted) return false
+        view.settings.userAgentString = wanted
+        return true
+    }
+
     /** A WebView with the settings VidDown allows. Everything a page does not need to show video stays switched off. */
     @SuppressLint("SetJavaScriptEnabled")
     fun create(context: Context, javascriptEnabled: Boolean): WebView {
@@ -247,9 +277,9 @@ object BrowserWebViews {
         val s = view.settings
         s.setJavaScriptEnabled(javascriptEnabled)
         s.setDomStorageEnabled(true)
-        // The WebView's own User-Agent plus the marker of Facebook's and Messenger's in-app browser: Facebook knows that browser and
-        // does not push its app to it (see BrowserUserAgent.facebookInApp).
-        s.setUserAgentString(BrowserUserAgent.facebookInApp(s.userAgentString))
+        // The app's one User-Agent (the WebView's own plus the marker of Facebook's and Messenger's in-app browser, see
+        // BrowserUserAgent.facebookInApp): the same string is sent by every engine and probe (AppIdentity).
+        s.setUserAgentString(RequestIdentity.userAgent)
         // WebView also sends "X-Requested-With: <package name>" with every request. Sites read it to detect an embedded view, so it is
         // switched off for every origin (an empty allow-list means the header is never added).
         // androidx.webkit marks the WebViewFeature constant as library-group only (lint: RestrictedApi), but its own @RequiresFeature

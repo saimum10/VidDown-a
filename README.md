@@ -5,10 +5,13 @@
 An Android video browser and downloader with an integrated browser, media detection, quality selection, a download manager and a library.
 All code and design are original. No analytics, no tracking, minimal permissions.
 
-> **Status: early development.** Phases 2-8 (foundation, screens, Direct HTTP downloads, browser and media detection, NewPipe engine, yt-dlp engine, engine-selection hardening) and the workflows/docs of Phase 10 are *written*. Nothing has been built by Gradle or run on a device yet, Phase 9 (testing and polish) has not started, and no release exists. This README only states what is true today; see `docs/FINAL_REPORT.md` for the acceptance checklist (all open).
+> **Status: early development.** Phases 2-8 (foundation, screens, Direct HTTP downloads, browser and media detection, NewPipe engine, yt-dlp engine, engine-selection hardening) and the workflows/docs of Phase 10 are *written*. Nothing has been built by Gradle or run on a device yet, Phase 9 (testing and polish) has not started, and no release exists. This README only states what is true today.
 
 ## Features (written, see the table below for what has really been run)
 Integrated browser with tabs, bookmarks and history; evidence-based media detection; quality bottom sheet with only the formats the selected engine returns; download manager (queue, resume, Wi-Fi only, notifications, MediaStore/folder save); library; three engines (Direct HTTP, NewPipe, yt-dlp), exactly one active; light/dark theme.
+
+## One identity for every request
+The app has one User-Agent (the in-app browser's; Google's own sites get a plain Chrome string so that sign-in works, D80) and one cookie store (the in-app browser's). The WebView, page probes, NewPipe (extractor and file transfers) and yt-dlp all send that User-Agent, and every request, redirect hop, retry and recovery asks the browser's store again for the cookies of that address. A site only gets its own cookies and those of the other domains of its sign-in, never another site's (`RequestIdentity`, `SiteCookies`, `SiteFamilies`, `CookieProbe`, `SiteCookieInterceptor`; decisions D78-D82 in `docs/ytdlp.md`). yt-dlp gets a cookie file with real domain, path and Secure, NewPipe's YouTube web calls carry the browser's sign-in header, and cookies that a download changes go back to the browser's store. Written, JVM-tested for the pure logic, not yet run on a device.
 
 ## Screenshots
 None yet: the app has never run on a device or emulator.
@@ -28,8 +31,8 @@ None yet: the app has never run on a device or emulator.
 | Media detection (Phase 5): per tab and page; evidence-based (server Content-Type, HLS/DASH manifest text, controlled probe, page `<video>` elements); de-duplicated; DRM and unsupported kinds are explained, never offered as downloads; quality bottom sheet with only what the engine returned | written; the logic was run here against a real local HTTP server serving MP4, WebM, HLS and DASH (63 tests in `:browser`, 10 in `:app` presenters); the Android side is untested |
 | NewPipe engine | **written** (Phase 6; JVM logic run, never built by Gradle) |
 | yt-dlp engine | **written** (Phase 7; never built or run, JVM tests exist but were not run); see `docs/ytdlp.md` |
-| Engine-selection hardening (Phase 8) | **written**, never compiled or run; see `docs/engine-selection.md` |
-| GitHub Actions + release documentation (Phase 10) | **written**: `ci`, `poc-runtime-tests`, `native-health`, `release` (actionlint clean, never run on GitHub); `docs/release.md` |
+| Engine-selection hardening (Phase 8) | **written**, never compiled or run |
+| GitHub Actions + release documentation (Phase 10) | **written**: `ci`, `poc-runtime-tests`, `native-health`, `release` (actionlint clean, never run on GitHub) |
 
 ## Engines (Settings: Auto, NewPipe or yt-dlp; no silent fallback)
 | Engine | State in this build |
@@ -48,21 +51,21 @@ None yet: the app has never run on a device or emulator.
 | x86 | yes | **no** (emulator test pending) |
 
 ## Architecture
-Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room, DataStore, coroutines/Flow, MVVM. Modules: `app` (screens, navigation, wiring, WebView and Android download pieces), `browser` (URL policy, media detection, tabs; pure Kotlin), `core` (design system, settings model), `data` (Room, DataStore), `engine-api` (engine contract, pure Kotlin), `engine-direct` (Direct HTTP engine, pure Kotlin + OkHttp), `download` (download manager, pure Kotlin). Further engine, browser and feature modules arrive in later phases. See `docs/architecture.md`.
+Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room, DataStore, coroutines/Flow, MVVM. Modules: `app` (screens, navigation, wiring, WebView and Android download pieces), `browser` (URL policy, media detection, tabs; pure Kotlin), `core` (design system, settings model), `data` (Room, DataStore), `engine-api` (engine contract, pure Kotlin), `engine-direct` (Direct HTTP engine, pure Kotlin + OkHttp), `download` (download manager, pure Kotlin). Further engine, browser and feature modules arrive in later phases.
 
 ## Native components
 CPython, yt-dlp and FFmpeg come only from https://github.com/saimumhabib/viddown-native-bundle, which releases every tool on its own (`yt-dlp-v<version>`, `cpython-v<version>`, `ffmpeg-v<version>`); `native/bundle.lock.json` pins one release per tool and `scripts/fetch_native_bundle.py` checks each zip with SHA-256 and merges them into one tree per ABI. (The bundle's NewPipe helper is for the desktop app and is not used here; NewPipe Extractor is still imported by `scripts/fetch_newpipe.py`.) Update one tool with `python3 scripts/update_native_bundle.py propose --tool yt-dlp`. Details and provenance: `docs/native-bundle.md`.
 
 ## Building
-There is no local setup to follow: builds run in GitHub Actions (`.github/workflows`, explained in `docs/ci.md`).
+There is no local setup to follow: builds run in GitHub Actions (`.github/workflows`; each workflow file explains itself in its header comments).
 NewPipeExtractor is not stored in this repository: every build fetches the latest stable release (and the nanojson commit it needs) with `scripts/fetch_newpipe.py` (needs git and Python 3.11+; Gradle runs it for you) and builds it from source. `NEWPIPE_REF=v0.26.5` builds a specific release, `NEWPIPE_UPDATE=never` skips the network check; see `docs/newpipe.md`.
 * `ci` runs on every push: script tests, bundle verification, build, unit tests, lint.
 * `poc-runtime-tests` runs the native runtime tests and the UI navigation tests on emulators.
 * `native-health` (Mondays + manual) checks that the pinned native bundle is still reachable and verifies a cache-free download.
-* `release` (tag `v*` or manual) runs unit tests and lint, then builds one debug and one release APK per ABI and creates a **draft** release with checksums, build metadata and test reports. Release APKs are **unsigned** unless the four signing secrets are configured. Step by step: `docs/release.md`.
+* `release` (tag `v*` or manual) runs unit tests and lint, then builds one debug and one release APK per ABI and creates a **draft** release (the tag is also the app version: `v0.1.6` gives versionName 0.1.6 and versionCode 106; a manual run can set `version_code`) with checksums, build metadata and test reports. Release APKs are **unsigned** unless the four signing secrets are configured.
 
 ## Artifact provenance
-Every release carries `SHA256SUMS.txt`, `BUILD_INFO.app.json` (app commit, workflow run, signed or not) and `BUILD_INFO.native.json` (tag, commits and SHA-256 of every tool release and zip). The native zips' SHA-256 are compared with the bundle release's own `SHA256SUMS.txt`: this checks integrity and consistency, it is not independent authentication. No GitHub build attestation is produced (`docs/release.md`).
+Every release carries `SHA256SUMS.txt`, `BUILD_INFO.app.json` (app commit, workflow run, signed or not) and `BUILD_INFO.native.json` (tag, commits and SHA-256 of every tool release and zip). The native zips' SHA-256 are compared with the bundle release's own `SHA256SUMS.txt`: this checks integrity and consistency, it is not independent authentication. No GitHub build attestation is produced.
 
 ## Tested features
 Real runs so far (author's sandbox, JVM only): 64 Python script tests (bundle fetch/verify, tampered and missing artifacts, icons, inventory, release notes, report collector); Kotlin JVM tests for the pure modules as listed in `PROGRESS.txt` (Phases 2-6; Phases 7-8 tests were written but not run). A real download of the pinned native bundle with SHA-256 verification for all four ABIs. Nothing on Android.

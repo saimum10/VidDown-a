@@ -2,6 +2,8 @@ package com.viddown.browser
 
 import com.viddown.engine.api.MediaMimeTypes
 import com.viddown.engine.api.Redactor
+import com.viddown.engine.api.RequestIdentity
+import com.viddown.engine.api.SiteCookies
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -15,15 +17,18 @@ import kotlinx.coroutines.coroutineScope
 
 /**
  * Asks a server what a URL is, the way the page itself would: one GET with a one-byte (or, for manifests, 64 KB) Range, a bounded
- * body read for manifests only, never the whole file. Cookies and Referer are only sent to the host they were meant for: they are
- * dropped when a redirect leaves it. TLS validation is the platform default and is never weakened.
+ * body read for manifests only, never the whole file. The app's one User-Agent is sent. Cookies are decided for every hop with
+ * that hop's own address ([SiteCookies]): the browser's cookies for exactly that site, and the cookie header that came with the
+ * request only on its own host. Authorization is dropped when a redirect leaves the host. TLS validation is the platform default
+ * and is never weakened.
  */
 class HttpUrlMediaProber(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val timeoutMs: Int = 8_000,
     private val maxRedirects: Int = 5,
     private val maxBodyBytes: Int = 64 * 1024,
-    private val userAgent: String = BrowserUserAgent.facebookInApp(""),
+    /** Null = the app's one User-Agent ([RequestIdentity.userAgent]). */
+    private val userAgent: String? = null,
 ) : MediaProber {
 
     override suspend fun probe(request: ProbeRequest): ProbeResult = coroutineScope {
@@ -41,6 +46,10 @@ class HttpUrlMediaProber(
     private fun run(request: ProbeRequest, current: AtomicReference<HttpURLConnection?>): ProbeResult {
         var url = request.url
         val headers = LinkedHashMap(request.headers)
+        // The Cookie that came with the request belongs to this address' host; it is never sent anywhere else.
+        val manualCookie = headers.entries.firstOrNull { it.key.equals("Cookie", ignoreCase = true) }?.value
+        headers.keys.removeAll { it.equals("Cookie", ignoreCase = true) }
+        val originHost = SiteCookies.hostOf(url)
         for (hop in 0..maxRedirects) {
             if (!UrlPolicy.isHttp(url)) return ProbeResult.Failed("unsupported scheme")
             val conn = try {
@@ -57,11 +66,19 @@ class HttpUrlMediaProber(
                 conn.useCaches = false
                 conn.setRequestProperty("Accept", "*/*")
                 conn.setRequestProperty("Accept-Encoding", "identity")
-                conn.setRequestProperty("User-Agent", userAgent)
+                conn.setRequestProperty("User-Agent", userAgent ?: RequestIdentity.userAgentFor(url))
                 for ((name, value) in headers) {
                     if (name.equals("Range", ignoreCase = true) || name.equals("Accept-Encoding", ignoreCase = true)) continue
+                    if (name.equals("User-Agent", ignoreCase = true)) continue // one User-Agent for the whole app
                     conn.setRequestProperty(name, value)
                 }
+                val cookie = SiteCookies.cookieFor(
+                    hopUrl = url,
+                    manual = manualCookie,
+                    manualMayBeSent = SiteCookies.hostOf(url) == originHost,
+                    manualIsBrowserCopy = true,
+                )
+                if (cookie != null) conn.setRequestProperty("Cookie", cookie)
                 conn.setRequestProperty("Range", if (request.readManifestBody) "bytes=0-${maxBodyBytes - 1}" else "bytes=0-0")
                 val code = conn.responseCode
                 if (code in REDIRECTS) {
@@ -72,7 +89,7 @@ class HttpUrlMediaProber(
                         return ProbeResult.Failed("bad redirect")
                     }
                     if (UrlPolicy.hostOf(next) != UrlPolicy.hostOf(url)) {
-                        headers.keys.removeAll { it.equals("Cookie", true) || it.equals("Authorization", true) }
+                        headers.keys.removeAll { it.equals("Authorization", true) }
                     }
                     url = next
                     continue

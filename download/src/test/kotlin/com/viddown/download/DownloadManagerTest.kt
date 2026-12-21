@@ -60,11 +60,16 @@ class DownloadManagerTest {
         tempRoot.deleteRecursively()
     }
 
-    private fun manager(registry: FakeRegistry, persistMs: Long = 0): DownloadManager = DownloadManager(
+    private fun manager(
+        registry: FakeRegistry,
+        persistMs: Long = 0,
+        refresh: ((String?, String) -> Map<String, String>)? = null,
+    ): DownloadManager = DownloadManager(
         store = store, engines = EngineSelector(registry, selected), output = output, tempRoot = File(tempRoot, "dl"),
         settings = settings, network = network, scope = scope,
         clock = { ++clockValue }, newId = { "id${++idCounter}" }, persistIntervalMs = persistMs,
         onUnexpectedError = { unexpected += it },
+        refreshHeaders = refresh,
     )
 
     private fun registryOf(engine: FakeEngine) = FakeRegistry(mapOf(engine.id to engine))
@@ -146,6 +151,51 @@ class DownloadManagerTest {
         val id = (m.enqueue(MediaRequest("https://x.test/a.mp4", headers = mapOf("Referer" to "https://p.test")), null) as EnqueueResult.Queued).id
         eventually { engine.runs.isNotEmpty() }
         assertEquals(mapOf("Referer" to "https://p.test"), engine.receivedHeaders[id])
+        gate.complete(Unit)
+        eventually { stateOf(id) == DownloadState.COMPLETED }
+    }
+
+    @Test fun everyRunAsksTheBrowsersStoreAgainSoARetryUsesTheCurrentCookiesAndTheSameUserAgent() = runBlocking<Unit> {
+        var cookieNow = "sid=old"
+        var attempt = 0
+        val engine = FakeEngine { task, dir ->
+            flow {
+                emit(DownloadEvent.Started)
+                if (++attempt == 1) {
+                    emit(DownloadEvent.Failed(DownloadError.serverRejected(404)))
+                } else {
+                    dir.mkdirs(); File(dir, "ok.mp4").writeBytes(ByteArray(10))
+                    emit(DownloadEvent.Completed(File(dir, "ok.mp4").absolutePath, 10))
+                }
+            }
+        }
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val m = manager(registryOf(engine), refresh = { _, url ->
+            asked += url
+            mapOf("User-Agent" to "AppUA", "Cookie" to cookieNow)
+        }).also { it.start() }
+        val request = MediaRequest(
+            "https://x.test/a.mp4",
+            headers = mapOf("Referer" to "https://p.test", "Cookie" to "stale=1", "User-Agent" to "OldUA"),
+        )
+        val id = (m.enqueue(request, null) as EnqueueResult.Queued).id
+        eventually { stateOf(id) == DownloadState.FAILED }
+        assertEquals(mapOf("Referer" to "https://p.test", "User-Agent" to "AppUA", "Cookie" to "sid=old"), engine.receivedHeaders[id])
+
+        cookieNow = "sid=new" // the user signed in again in the browser
+        assertTrue(m.retry(id))
+        eventually { stateOf(id) == DownloadState.COMPLETED }
+        assertEquals(mapOf("Referer" to "https://p.test", "User-Agent" to "AppUA", "Cookie" to "sid=new"), engine.receivedHeaders[id])
+        assertEquals(listOf("https://x.test/a.mp4", "https://x.test/a.mp4"), asked.toList())
+    }
+
+    @Test fun aCookieTheBrowserNoLongerHoldsIsNotResurrectedOnRetry() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val engine = blockingEngine(gate)
+        val m = manager(registryOf(engine), refresh = { _, _ -> mapOf("User-Agent" to "AppUA") }).also { it.start() }
+        val id = (m.enqueue(MediaRequest("https://x.test/a.mp4", headers = mapOf("Cookie" to "sid=signed-out")), null) as EnqueueResult.Queued).id
+        eventually { engine.runs.isNotEmpty() }
+        assertEquals(mapOf("User-Agent" to "AppUA"), engine.receivedHeaders[id])
         gate.complete(Unit)
         eventually { stateOf(id) == DownloadState.COMPLETED }
     }

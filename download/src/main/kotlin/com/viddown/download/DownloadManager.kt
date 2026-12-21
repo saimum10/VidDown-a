@@ -60,6 +60,12 @@ class DownloadManager(
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val persistIntervalMs: Long = 500,
     private val onUnexpectedError: (Throwable) -> Unit = {},
+    /**
+     * The User-Agent and Cookie the browser would send for (pageUrl, url) RIGHT NOW (plus the Referer). Asked at the start of every
+     * run, so a retry after a failure, a recovery after the process died and a first try all use the browser's current cookies; the
+     * headers kept in memory are only a fallback for Referer-like headers. Null = nothing is refreshed.
+     */
+    private val refreshHeaders: ((pageUrl: String?, url: String) -> Map<String, String>)? = null,
 ) {
     private val lock = Mutex()
     private val running = HashMap<String, Job>()
@@ -359,12 +365,27 @@ class DownloadManager(
         }
     }
 
+    /**
+     * The headers of one run: the in-memory ones without any User-Agent or Cookie (those may be old: the user can have signed out or
+     * in since), plus what [refreshHeaders] says now. A failing provider means the old headers are kept.
+     */
+    private fun freshHeaders(request: MediaRequest, stored: Map<String, String>): Map<String, String> {
+        val provider = refreshHeaders ?: return stored
+        val fresh = try {
+            provider(request.pageUrl, request.url)
+        } catch (e: Exception) {
+            return stored
+        }
+        val kept = stored.filterKeys { !it.equals("Cookie", ignoreCase = true) && !it.equals("User-Agent", ignoreCase = true) }
+        return kept + fresh
+    }
+
     private class AbortDownload(val error: DownloadError) : RuntimeException("download aborted", null, false, false)
 
     private suspend fun runTask(id: String) {
         var task = store.get(id) ?: return
         if (task.state != DownloadState.QUEUED) return
-        task = task.copy(request = task.request.copy(headers = headers[id].orEmpty()))
+        task = task.copy(request = task.request.copy(headers = freshHeaders(task.request, headers[id].orEmpty())))
         task = move(task, DownloadState.PREPARING) { it.copy(error = null) }
 
         val engine = when (val r = engines.engineFor(task.engineId)) {

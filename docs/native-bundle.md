@@ -168,7 +168,7 @@ An ABI may be listed as supported only after the Phase 1 PoC instrumented test p
 * Tests: `python3 -m unittest discover -s scripts/tests -v` (no real network). The fetch tests cover: connection refused, 404 (not retried), 500 (retried), timeout, truncated body, wrong SHA-256, same-size corruption, missing/unsupported ABI, invalid zip, missing required file, wrong ELF architecture, foreign-ABI library, native libraries inside the ABI-independent yt-dlp zip, BUILD_INFO tool/tag/commit/content-id mismatch, zip-slip, two tools providing the same file, tampered cache (with and without server), "updating one tool downloads only that tool", moving refs (including the rolling `index`), a tag of another tool, foreign repositories, an old schema-1 or UNPINNED manifest, the desktop NewPipe helper in the manifest, and loopback-only test URLs. The updater tests cover tag parsing, the index, per-tool pinning, partial updates, ABI intersection, license handling and the reset of a runtime PASS.
 * `--test-base-url` exists for tests only and is rejected for non-loopback hosts.
 
-## 10. Licensing and redistribution notes (see also docs/architecture.md)
+## 10. Licensing and redistribution notes 
 
 FFmpeg is configured LGPL and runs as a separate executable; ship its license files, the exact configure line (`metadata/`), and the source offer/pointer for the exact version (8.1.3).
 OpenSSL 3.x is Apache-2.0 (needs notice; compatible with GPLv3). Ship `THIRD_PARTY_NOTICES.md` from the zip plus the Python dependency licenses once obtained.

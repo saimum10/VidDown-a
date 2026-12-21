@@ -2,9 +2,7 @@ package com.viddown.app.browser
 
 import android.content.Context
 import android.os.Bundle
-import android.webkit.CookieManager
-import android.webkit.WebSettings
-import com.viddown.browser.BrowserUserAgent
+import com.viddown.app.AppIdentity
 import com.viddown.browser.HttpUrlMediaProber
 import com.viddown.browser.MediaDetectionManager
 import com.viddown.browser.TabManager
@@ -38,19 +36,15 @@ data class LoadRequest(val id: Long, val tabId: String, val url: String)
  */
 class BrowserHub(context: Context, private val scope: CoroutineScope) {
     private val appContext = context.applicationContext
+
+    init {
+        AppIdentity.install(appContext)
+    }
+
     private val tabsFile = TabsFile(File(appContext.filesDir, "browser/tabs.txt"))
 
     val tabs = TabManager()
     val webStates = WebViewStateStore()
-
-    /** The string every page gets (see BrowserWebViews.create), so a download looks like the page that found it. */
-    private val userAgent: String by lazy {
-        try {
-            BrowserUserAgent.facebookInApp(WebSettings.getDefaultUserAgent(appContext))
-        } catch (e: Throwable) {
-            BrowserUserAgent.facebookInApp("")
-        }
-    }
 
     val detections = MediaDetectionManager(
         prober = HttpUrlMediaProber(),
@@ -92,19 +86,8 @@ class BrowserHub(context: Context, private val scope: CoroutineScope) {
         _pendingLoad.value = LoadRequest(++loadCounter, id, url)
     }
 
-    /** Cookie, Referer and User-Agent as the page itself would send them to [url]. Kept in memory only, never stored. */
-    fun requestHeaders(pageUrl: String?, url: String): Map<String, String> {
-        val headers = LinkedHashMap<String, String>()
-        headers["User-Agent"] = userAgent
-        if (pageUrl != null && UrlPolicy.isHttp(pageUrl)) headers["Referer"] = pageUrl
-        val cookie = try {
-            CookieManager.getInstance().getCookie(url)
-        } catch (e: Throwable) {
-            null
-        }
-        if (!cookie.isNullOrBlank()) headers["Cookie"] = cookie
-        return headers
-    }
+    /** The app's one User-Agent, the browser's cookies for [url] only, and the Referer: as the page itself would send them. Never stored. */
+    fun requestHeaders(pageUrl: String?, url: String): Map<String, String> = AppIdentity.requestHeaders(pageUrl, url)
 
     fun closeTab(id: String) {
         _pendingLoad.update { if (it?.tabId == id) null else it }

@@ -1,7 +1,11 @@
 package com.viddown.engine.newpipe.adapter
 
+import com.viddown.engine.api.RequestIdentity
+import com.viddown.engine.api.YoutubeAuth
+import com.viddown.engine.direct.CookieScope
 import com.viddown.engine.newpipe.CancelToken
 import java.io.IOException
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.downloader.Downloader
@@ -11,7 +15,9 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
 /**
  * The extractor's HTTP stack, on OkHttp. TLS validation and host-name verification are OkHttp's defaults and nothing here weakens
- * them. No cookies are stored or sent, so extraction is always anonymous (VidDown never signs in anywhere). Nothing is logged,
+ * them. VidDown never signs in anywhere itself, but it uses the in-app browser's cookie store like every other part of the app:
+ * the client's cookie interceptor adds the browser's cookies for the address of each request (and only for that address' site) to
+ * the cookies the extractor brings of its own. The User-Agent is the app's one User-Agent ([RequestIdentity]). Nothing is logged,
  * because request headers and bodies can carry tokens.
  *
  * The extractor calls [execute] synchronously on the caller's thread. [withCancel] ties every call made inside its block to a
@@ -19,7 +25,13 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
  */
 class OkHttpDownloader(
     private val client: OkHttpClient,
-    private val userAgent: String = USER_AGENT,
+    /** Null = the app's one User-Agent ([RequestIdentity.userAgent]), read at request time. */
+    private val userAgent: String? = null,
+    /**
+     * False (default): a User-Agent that the extractor itself puts on a request is kept. The extractor does this on purpose for the
+     * mobile-app clients of YouTube's internal API, whose answer depends on it. True: the app's User-Agent replaces every one.
+     */
+    private val forceSharedUserAgent: Boolean = false,
 ) : Downloader() {
 
     private val current = ThreadLocal<CancelToken?>()
@@ -41,8 +53,13 @@ class OkHttpDownloader(
         val builder = okhttp3.Request.Builder()
         val built = try {
             builder.url(url)
-            builder.header("User-Agent", userAgent)
+            builder.header("User-Agent", userAgent ?: RequestIdentity.userAgentFor(url))
+            // A call of YouTube's web API says which client it is in its body: a web-type client gets the browser's sign-in
+            // (cookies + SAPISIDHASH), a mobile-app client does not (see SiteCookieInterceptor).
+            val innerTubeClient = if (YoutubeAuth.isInnerTubeUrl(url)) YoutubeAuth.clientNameOf(request.dataToSend()) else null
+            builder.tag(CookieScope::class.java, CookieScope(url.toHttpUrl().host, manualIsBrowserCopy = false, innerTubeClient = innerTubeClient))
             for ((name, values) in request.headers()) {
+                if (forceSharedUserAgent && name.equals("User-Agent", ignoreCase = true)) continue
                 builder.removeHeader(name)
                 for (value in values) builder.addHeader(name, value)
             }
@@ -76,10 +93,5 @@ class OkHttpDownloader(
         } finally {
             unregister?.invoke()
         }
-    }
-
-    companion object {
-        /** Same convention as NewPipe's own downloader: sites answer unknown agents differently. */
-        const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0"
     }
 }

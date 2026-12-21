@@ -40,6 +40,14 @@ class BrowserCookiesTest {
     }
 
     @Test
+    fun hostingPlatformsThatGiveEveryCustomerASubdomainNeverShareACookieAcrossCustomers() {
+        val out = BrowserCookies.toNetscapeFile("a=1", "https://alice.github.io/x", 1)!!
+        assertTrue(out.contains("\nalice.github.io\tFALSE\t"))
+        assertTrue(!out.contains(".github.io\tTRUE"))
+        assertTrue(BrowserCookies.toNetscapeFile("a=1", "https://my-app.vercel.app/", 1)!!.contains("\nmy-app.vercel.app\tFALSE\t"))
+    }
+
+    @Test
     fun aCookieThatCouldAddALineOrAFieldIsSkipped() {
         val out = BrowserCookies.toNetscapeFile("good=1; bad=a\tb; evil=1\r\nx\ty\tz; =x; novalue; empty=; sp ace=1", "https://example.com/", 1)!!
         assertEquals(2, out.lines().count { it.isNotEmpty() })
