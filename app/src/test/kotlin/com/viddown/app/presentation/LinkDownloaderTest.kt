@@ -475,7 +475,7 @@ class LinkDownloaderTest {
             assertEquals(DownloadState.QUEUED, it.state)
         }
         assertEquals(LinkState.QueueingPlaylist(3, 3, 3, 0), progress.last())
-        assertEquals("title of v1", s.store.tasks.values.first { it.request.url == video(1).url }.title)
+        assertEquals("title of v1(720P)", s.store.tasks.values.first { it.request.url == video(1).url }.title)
     }
 
     @Test fun aVideoThatCannotBeReadIsCountedAndTheOthersAreStillQueued() = runBlocking {
