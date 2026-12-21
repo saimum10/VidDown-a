@@ -35,6 +35,7 @@ dependencies {
     api(libs.room.runtime) // VidDownDatabase extends RoomDatabase and :app uses it, so :app needs Room on its compile classpath
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
+    ksp(libs.kotlin.metadata.jvm) // Room's processor may bundle an older reader that rejects the metadata of the current Kotlin
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
 

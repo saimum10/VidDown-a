@@ -582,7 +582,9 @@ class DownloadManager(
             cancelRequested.remove(id)
             requeueRequested.remove(id)
             finalizing.remove(id)
-            if (store.get(id)?.state?.isTerminal == true) headers.remove(id)
+            // A FAILED download keeps its headers: retry() needs the Referer again. removeRecord() and cancel drop them.
+            val state = store.get(id)?.state
+            if (state == DownloadState.COMPLETED || state == DownloadState.CANCELLED) headers.remove(id)
             pump()
             publish()
         }

@@ -35,6 +35,7 @@ META = {
     "androidx-test-ext-junit": ("AndroidX Test JUnit ext", "https://maven.google.com (AOSP)", APACHE, "test only"),
     "androidx-test-runner": ("AndroidX Test Runner", "https://maven.google.com (AOSP)", APACHE, "test only"),
     "junit": ("JUnit 4", "https://github.com/junit-team/junit4", "EPL-1.0", "test only"),
+    "kotlin-metadata-jvm": ("Kotlin metadata reader (on the KSP processor path so Room can read the current Kotlin)", "https://github.com/JetBrains/kotlin", APACHE, "build only"),
     "kotlinx-coroutines-android": ("kotlinx.coroutines Android", "https://github.com/Kotlin/kotlinx.coroutines", APACHE, "shipped"),
     "kotlinx-coroutines-core": ("kotlinx.coroutines Core", "https://github.com/Kotlin/kotlinx.coroutines", APACHE, "shipped"),
     "room-compiler": ("Room compiler (KSP processor)", "https://maven.google.com (AOSP)", APACHE, "build only"),

@@ -28,6 +28,7 @@ No dependency is modified. Apache-2.0 components require their NOTICE/licence te
 | AndroidX WebKit (switches off the X-Requested-With header of the in-app browser) | 1.12.1 | https://maven.google.com (AOSP) | Apache-2.0 | shipped |
 | Android core library desugaring (desugar_jdk_libs_nio, as the extractor requires) | 2.1.5 | https://maven.google.com (AOSP) | GPL-2.0-with-classpath-exception (OpenJDK-derived) / Apache-2.0: see the artifact's own LICENSE | build + shipped (java.time etc. for API < 26) |
 | JUnit 4 | 4.13.2 | https://github.com/junit-team/junit4 | EPL-1.0 | test only |
+| Kotlin metadata reader (on the KSP processor path so Room can read the current Kotlin) | 2.5.0 | https://github.com/JetBrains/kotlin | Apache-2.0 | build only |
 | kotlinx.coroutines Android | 1.10.1 | https://github.com/Kotlin/kotlinx.coroutines | Apache-2.0 | shipped |
 | kotlinx.coroutines Core | 1.10.1 | https://github.com/Kotlin/kotlinx.coroutines | Apache-2.0 | shipped |
 | NewPipeExtractor (latest release, fetched and built from source as a composite build at build time; no binary) | latest | https://github.com/TeamNewPipe/NewPipeExtractor | GPL-3.0-or-later | shipped (NewPipe engine) |
@@ -35,7 +36,7 @@ No dependency is modified. Apache-2.0 components require their NOTICE/licence te
 | Room compiler (KSP processor) | 2.8.3 | https://maven.google.com (AOSP) | Apache-2.0 | build only |
 | Room KTX | 2.8.3 | https://maven.google.com (AOSP) | Apache-2.0 | shipped |
 | Room runtime | 2.8.3 | https://maven.google.com (AOSP) | Apache-2.0 | shipped |
-| Kotlin standard library | with Kotlin 2.3.0 | https://github.com/JetBrains/kotlin | Apache-2.0 | shipped |
+| Kotlin standard library | with Kotlin 2.5.0 | https://github.com/JetBrains/kotlin | Apache-2.0 | shipped |
 
 ## Build plugins (never shipped)
 
@@ -43,9 +44,9 @@ No dependency is modified. Apache-2.0 components require their NOTICE/licence te
 |---|---|---|---|
 | Android Gradle Plugin (application) | 9.3.2 | https://maven.google.com (AOSP) | Apache-2.0 |
 | Android Gradle Plugin (library) | 9.3.2 | https://maven.google.com (AOSP) | Apache-2.0 |
-| Kotlin Compose compiler plugin | 2.3.0 | https://github.com/JetBrains/kotlin | Apache-2.0 |
-| Kotlin Gradle plugin (JVM) | 2.3.0 | https://github.com/JetBrains/kotlin | Apache-2.0 |
-| Kotlin Symbol Processing | 2.3.4 | https://github.com/google/ksp | Apache-2.0 |
+| Kotlin Compose compiler plugin | 2.5.0 | https://github.com/JetBrains/kotlin | Apache-2.0 |
+| Kotlin Gradle plugin (JVM) | 2.5.0 | https://github.com/JetBrains/kotlin | Apache-2.0 |
+| Kotlin Symbol Processing | 2.3.15 | https://github.com/google/ksp | Apache-2.0 |
 | Room Gradle plugin | 2.8.3 | https://maven.google.com (AOSP) | Apache-2.0 |
 
 ## Native bundle (designated, exclusive source of CPython, yt-dlp, FFmpeg and the Python runtime)

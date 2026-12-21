@@ -3,8 +3,10 @@
 # Compose BOM: the stable `compose-bom` artifact has the same version numbers as `compose-bom-alpha` used by that project.
 [versions]
 androidGradlePlugin = "9.3.2"
-kotlin = "2.3.0"
-ksp = "2.3.4"
+# NewPipeExtractor (built from source, latest release) is compiled with this Kotlin line or older: an older compiler here cannot read
+# its metadata. When upstream moves to a newer Kotlin, move this one with it.
+kotlin = "2.5.0"
+ksp = "2.3.15"
 room = "2.8.3"
 androidxActivity = "1.9.3"
 androidxComposeBom = "2025.09.01"
@@ -26,6 +28,8 @@ desugarJdkLibs = "2.1.5"
 newpipeExtractor = "latest"
 
 [libraries]
+# Only put on the KSP processor path (see data/build.gradle.kts).
+kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 desugar-jdk-libs-nio = { group = "com.android.tools", name = "desugar_jdk_libs_nio", version.ref = "desugarJdkLibs" }
 newpipe-extractor = { group = "net.newpipe", name = "extractor", version.ref = "newpipeExtractor" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidxActivity" }
