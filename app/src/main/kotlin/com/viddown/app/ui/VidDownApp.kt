@@ -47,6 +47,7 @@ import com.viddown.app.R
 import com.viddown.app.ui.screens.AboutScreen
 import com.viddown.app.ui.screens.BrowserPagesScreen
 import com.viddown.app.ui.screens.BrowserScreen
+import com.viddown.app.ui.screens.DownloadsOverflowMenu
 import com.viddown.app.ui.screens.DownloadsScreen
 import com.viddown.app.ui.screens.HomeScreen
 import com.viddown.app.ui.screens.LibraryScreen
@@ -113,7 +114,7 @@ fun VidDownApp(
                     Text(
                         stringResource(
                             when (route) {
-                                DOWNLOADS_ROUTE -> R.string.nav_downloads
+                                DOWNLOADS_ROUTE -> R.string.screen_downloading
                                 ABOUT_ROUTE -> R.string.settings_about
                                 LICENSES_ROUTE -> R.string.about_licenses
                                 BROWSER_PAGES_ROUTE -> R.string.pages_title
@@ -130,13 +131,14 @@ fun VidDownApp(
                     }
                 },
                 actions = {
-                    if (!secondary) {
+                    if (!secondary && currentTop != TopLevelDestination.Settings) {
                         IconButton(
                             onClick = { navController.navigate(DOWNLOADS_ROUTE) { launchSingleTop = true } },
                             modifier = Modifier.testTag("action_downloads"),
                         ) {
                             Icon(painterResource(VidDownIcons.Downloads), contentDescription = stringResource(R.string.nav_downloads))
                         }
+                        DownloadsOverflowMenu(container)
                     }
                 },
             )
@@ -187,6 +189,8 @@ fun VidDownApp(
                         onConfirmPlaylist = vm::confirmLinkPlaylist,
                         onDismissLink = vm::dismissLink,
                         onOpenSettings = { openTab(TopLevelDestination.Settings) },
+                        onAddShortcut = vm::addShortcut,
+                        onRemoveShortcut = vm::removeShortcut,
                     )
                 }
             }

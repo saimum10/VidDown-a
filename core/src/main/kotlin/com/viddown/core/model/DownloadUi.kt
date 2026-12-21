@@ -27,6 +27,8 @@ data class DownloadItemUi(
     val etaText: String? = null,
     /** Extra line such as "Waiting for Wi-Fi" or "Saving", or null. */
     val note: String? = null,
+    /** Picture for the list card; null when the site gave none. */
+    val thumbnailUrl: String? = null,
 )
 
 data class ActiveSummary(val active: Int, val queued: Int, val progress: Float?) {
@@ -87,6 +89,7 @@ object DownloadUi {
         canDeleteRecord = task.state.isTerminal,
         canCancel = task.state == DownloadState.QUEUED || task.state.isActive,
         canRetry = task.state == DownloadState.FAILED || task.state == DownloadState.CANCELLED,
+        thumbnailUrl = task.previewUrl ?: task.thumbnailUrl,
     )
 
     /**

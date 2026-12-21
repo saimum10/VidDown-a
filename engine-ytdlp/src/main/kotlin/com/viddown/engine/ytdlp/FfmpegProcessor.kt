@@ -34,6 +34,21 @@ internal class FfmpegProcessor(private val runner: ToolRunner) {
         return finish(limited { runner.run(Tool.FFMPEG, args, timeoutMs = PROCESS_TIMEOUT_MS) }, out)
     }
 
+    /** Adds the Matroska subtitle file [subtitle] to [video] as a default track; [out] must be an .mkv. */
+    suspend fun embedSubtitle(video: File, subtitle: File, out: File): StepResult {
+        val args = base() + listOf(
+            "-i", video.absolutePath,
+            "-i", subtitle.absolutePath,
+            "-map", "0:v?",
+            "-map", "0:a?",
+            "-map", "1:s",
+            "-c", "copy",
+            "-disposition:s:0", "default",
+            out.absolutePath,
+        )
+        return finish(limited { runner.run(Tool.FFMPEG, args, timeoutMs = PROCESS_TIMEOUT_MS) }, out)
+    }
+
     /** Copies the audio and video of [input] into [out] without re-encoding (data and subtitle streams are left out). */
     suspend fun remux(input: File, out: File): StepResult {
         val args = base() + listOf(

@@ -9,12 +9,15 @@ import com.viddown.core.model.LibraryFilter
 import com.viddown.core.model.LibraryQuery
 import com.viddown.core.model.LibrarySort
 import com.viddown.core.model.SearchEngine
+import com.viddown.core.model.SiteShortcut
+import com.viddown.core.model.SiteShortcuts
 import com.viddown.core.model.UrlInput
 import com.viddown.core.model.UrlInputResult
 import com.viddown.data.repo.PageVisit
 import com.viddown.download.BlockReason
 import com.viddown.download.LiveProgress
 import com.viddown.download.WorkState
+import com.viddown.engine.api.DownloadState
 import com.viddown.engine.api.DownloadTask
 import com.viddown.engine.api.EngineId
 import com.viddown.engine.api.EngineMode
@@ -44,18 +47,22 @@ data class HomeUiState(
     val recentPages: List<PageVisit>,
     val active: ActiveSummary,
     val searchEngine: SearchEngine,
+    /** The site icons under the address field. */
+    val shortcuts: List<SiteShortcut> = emptyList(),
 )
 
 class HomePresenter(
     downloads: Flow<List<DownloadTask>>,
     history: Flow<List<PageVisit>>,
     settings: Flow<AppSettings>,
+    shortcuts: Flow<List<SiteShortcut>> = flowOf(SiteShortcuts.defaults),
 ) {
-    val state: Flow<HomeUiState> = combine(downloads, history, settings) { d, h, s ->
+    val state: Flow<HomeUiState> = combine(downloads, history, settings, shortcuts) { d, h, s, sc ->
         HomeUiState(
             recentPages = h.take(2),
             active = DownloadUi.summary(d),
             searchEngine = s.searchEngine,
+            shortcuts = sc,
         )
     }
 
@@ -87,7 +94,9 @@ class DownloadsPresenter(
     live: Flow<Map<String, LiveProgress>> = flowOf(emptyMap()),
     work: Flow<WorkState> = flowOf(WorkState(running = 0, queued = 0, blockedBy = null)),
 ) {
-    val state: Flow<ListState<DownloadItemUi>> = combine(downloads, live, work) { tasks, liveById, w ->
+    val state: Flow<ListState<DownloadItemUi>> = combine(downloads, live, work) { all, liveById, w ->
+        // Only what is queued, in progress or failed. Finished videos are in the Library; cancelled ones are not listed.
+        val tasks = all.filter { it.state != DownloadState.COMPLETED && it.state != DownloadState.CANCELLED }
         val result: ListState<DownloadItemUi> = if (tasks.isEmpty()) {
             ListState.Empty
         } else {
@@ -123,6 +132,8 @@ data class LibraryItemUi(
     val createdAtMillis: Long,
     /** Where the saved file is (a content URI or a path), or null when the record has none. */
     val outputPath: String? = null,
+    /** Picture to show when the saved file gives no frame (audio, or the file is gone); null when unknown. */
+    val thumbnailUrl: String? = null,
 )
 
 data class LibraryUiState(
@@ -146,6 +157,7 @@ class LibraryPresenter(downloads: Flow<List<DownloadTask>>, query: Flow<LibraryQ
                 ).joinToString(" · "),
                 createdAtMillis = t.createdAtMillis,
                 outputPath = t.outputPath,
+                thumbnailUrl = t.previewUrl ?: t.thumbnailUrl,
             )
         }
         LibraryUiState(

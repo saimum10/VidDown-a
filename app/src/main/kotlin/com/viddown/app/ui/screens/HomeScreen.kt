@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +58,7 @@ import com.viddown.app.presentation.LinkState
 import com.viddown.app.presentation.QualityState
 import com.viddown.app.ui.UiTags
 import com.viddown.core.model.SearchEngine
+import com.viddown.core.model.SiteShortcuts
 import com.viddown.core.ui.VidDownIcons
 import com.viddown.core.ui.theme.spacing
 
@@ -81,6 +83,8 @@ fun HomeScreen(
     onSelectPlaylistQuality: (String) -> Unit = {},
     onClosePlaylistQuality: () -> Unit = {},
     onConfirmPlaylist: () -> Unit = {},
+    onAddShortcut: (title: String, url: String) -> Unit = { _, _ -> },
+    onRemoveShortcut: (url: String) -> Unit = {},
 ) {
     val spacing = MaterialTheme.spacing
     val context = LocalContext.current
@@ -152,9 +156,13 @@ fun HomeScreen(
             }
         }
 
-        OutlinedButton(onClick = { showLink = true }, modifier = Modifier.testTag(UiTags.HOME_LINK_BUTTON)) {
-            Text(stringResource(R.string.link_button))
-        }
+        SiteShortcutsRow(
+            shortcuts = state?.shortcuts ?: SiteShortcuts.defaults,
+            searchEngine = state?.searchEngine ?: SearchEngine.DUCKDUCKGO,
+            onOpen = { url -> onOpenBrowser(url) },
+            onAdd = onAddShortcut,
+            onRemove = onRemoveShortcut,
+        )
 
         SectionHeader(stringResource(R.string.home_active_downloads))
         Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDownloads)) {
@@ -202,6 +210,11 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+
+        // "Download from a link": just the paste icon, right under the recent pages.
+        OutlinedIconButton(onClick = { showLink = true }, modifier = Modifier.testTag(UiTags.HOME_LINK_BUTTON)) {
+            Icon(painterResource(VidDownIcons.Paste), contentDescription = stringResource(R.string.link_button))
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {

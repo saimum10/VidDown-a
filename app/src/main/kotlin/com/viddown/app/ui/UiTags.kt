@@ -128,6 +128,8 @@ object UiTags {
     fun libraryDeleteFile(id: String) = "library_delete_file_$id"
     fun downloadCancel(id: String) = "download_cancel_$id"
     fun downloadRetry(id: String) = "download_retry_$id"
+    fun downloadMenu(id: String) = "download_menu_$id"
+    fun libraryMenu(id: String) = "library_menu_$id"
     fun tabCard(id: String) = "tab_card_$id"
     fun tabClose(id: String) = "tab_close_$id"
     fun mediaItem(index: Int) = "media_item_$index"

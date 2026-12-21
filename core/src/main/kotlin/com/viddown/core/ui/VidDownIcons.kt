@@ -14,6 +14,10 @@ object VidDownIcons {
     @DrawableRes val Library = R.drawable.vd_ic_library
     @DrawableRes val Settings = R.drawable.vd_ic_settings
     @DrawableRes val Back = R.drawable.vd_ic_back
+    @DrawableRes val Bell = R.drawable.vd_ic_bell
+    @DrawableRes val Moon = R.drawable.vd_ic_moon
+    @DrawableRes val Info = R.drawable.vd_ic_info
+    @DrawableRes val ChevronRight = R.drawable.vd_ic_chevron_right
     @DrawableRes val Warning = R.drawable.vd_ic_warning
     @DrawableRes val Forward = R.drawable.vd_ic_forward
     @DrawableRes val Refresh = R.drawable.vd_ic_refresh
@@ -21,7 +25,6 @@ object VidDownIcons {
     @DrawableRes val Tabs = R.drawable.vd_ic_tabs
     @DrawableRes val Bookmark = R.drawable.vd_ic_bookmark
     @DrawableRes val More = R.drawable.vd_ic_more
-    @DrawableRes val Download = R.drawable.vd_ic_download
     @DrawableRes val Search = R.drawable.vd_ic_search
     @DrawableRes val ArrowToLine = R.drawable.vd_ic_arrow_to_line
     @DrawableRes val ArrowUpLeft = R.drawable.vd_ic_arrow_up_left

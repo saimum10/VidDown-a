@@ -17,6 +17,8 @@ import com.viddown.data.repo.BookmarkRepository
 import com.viddown.data.repo.DownloadRepository
 import com.viddown.data.repo.HistoryRepository
 import com.viddown.data.settings.SettingsRepository
+import com.viddown.data.settings.ShortcutRepository
+import com.viddown.data.settings.createShortcutRepository
 import com.viddown.data.settings.createSettingsRepository
 import com.viddown.download.DownloadManager
 import com.viddown.download.ManagerSettings
@@ -37,6 +39,7 @@ class AppContainer(private val context: Context) {
     }
 
     val settings: SettingsRepository by lazy { createSettingsRepository(context) }
+    val shortcuts: ShortcutRepository by lazy { createShortcutRepository(context) }
     val database: VidDownDatabase by lazy { VidDownDatabase.create(context) }
     val downloads: DownloadRepository by lazy { DownloadRepository(database.downloadDao()) }
     val history: HistoryRepository by lazy { HistoryRepository(database.pageVisitDao()) }

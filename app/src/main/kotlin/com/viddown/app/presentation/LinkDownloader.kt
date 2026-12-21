@@ -256,7 +256,7 @@ class LinkDownloader(
         if (format == null && !(ready.rows.isEmpty() && ready.originalFileAllowed)) {
             "No quality of this video fits the chosen quality."
         } else {
-            when (val r = manager.enqueue(request, format, info.title ?: entry.title, info.durationSeconds, listedWith = engine.id, thumbnailUrl = thumbnailToEmbed(ready, format))) {
+            when (val r = manager.enqueue(request, format, info.title ?: entry.title, info.durationSeconds, listedWith = engine.id, thumbnailUrl = thumbnailToEmbed(ready, format), previewUrl = info.thumbnailUrl ?: entry.thumbnailUrl)) {
                 is EnqueueResult.Queued -> null
                 is EnqueueResult.Rejected -> r.error.userMessage
             }
@@ -282,7 +282,7 @@ class LinkDownloader(
         val quality = ready.quality
         // The chosen row, put into the container chosen in the advanced options; the subtitle is saved next to the video.
         val format = formatToQueue(quality, quality.selectedId)
-        return when (val r = manager.enqueue(ready.request, format, ready.info.title, ready.info.durationSeconds, listedWith = ready.engineId, subtitleLang = quality.advanced.subtitleLang, thumbnailUrl = thumbnailToEmbed(quality, format))) {
+        return when (val r = manager.enqueue(ready.request, format, ready.info.title, ready.info.durationSeconds, listedWith = ready.engineId, subtitleLang = quality.advanced.subtitleLang, thumbnailUrl = thumbnailToEmbed(quality, format), previewUrl = ready.info.thumbnailUrl)) {
             is EnqueueResult.Queued -> LinkState.Queued(r.id)
             is EnqueueResult.Rejected -> failed(r.error)
         }

@@ -1,5 +1,6 @@
 package com.viddown.app
 
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -108,6 +109,7 @@ class Phase3ScreensTest {
         waitForTag(UiTags.download("d1"))
         rule.onNodeWithTag(UiTags.download("d1")).assertIsDisplayed()
         rule.onAllNodesWithText("Failed · NewPipe · 720p · MP4").assertCountEquals(1)
+        rule.onNodeWithTag(UiTags.downloadMenu("d1")).performClick()
         rule.onNodeWithTag(UiTags.downloadDelete("d1")).performClick()
         waitForNoTag(UiTags.download("d1"))
         assertNull(runBlocking { container.downloads.get("d1") })
@@ -129,6 +131,7 @@ class Phase3ScreensTest {
         waitForNoTag(UiTags.libraryItem("l2"))
         rule.onNodeWithTag(UiTags.libraryItem("l1")).assertIsDisplayed()
 
+        rule.onNodeWithTag(UiTags.libraryMenu("l1")).performClick()
         rule.onNodeWithTag(UiTags.libraryRemove("l1")).performClick()
         rule.onNodeWithTag(UiTags.LIBRARY_CONFIRM_REMOVE).performClick()
         waitForTag(UiTags.LIBRARY_NO_MATCH)
@@ -139,6 +142,7 @@ class Phase3ScreensTest {
     @Test
     fun engineDialogListsTheEnginesAndOnlyOffersYtDlpWhenThisBuildPackagesItsRuntime() {
         rule.onNodeWithTag("nav_settings").performClick()
+        rule.onNodeWithTag("settings_cat_downloads").performScrollTo().performClick()
         waitForTag(UiTags.SETTINGS_ENGINE_ROW)
         rule.onNodeWithTag(UiTags.SETTINGS_ENGINE_ROW).performClick()
         waitForTag(UiTags.engineOption(EngineMode.NEWPIPE.storageKey))
@@ -165,6 +169,7 @@ class Phase3ScreensTest {
     @Test
     fun theEngineChosenInTheDialogIsSaved() {
         rule.onNodeWithTag("nav_settings").performClick()
+        rule.onNodeWithTag("settings_cat_downloads").performScrollTo().performClick()
         waitForTag(UiTags.SETTINGS_ENGINE_ROW)
         rule.onNodeWithTag(UiTags.SETTINGS_ENGINE_ROW).performClick()
         waitForTag(UiTags.engineOption(EngineMode.NEWPIPE.storageKey))
@@ -180,6 +185,7 @@ class Phase3ScreensTest {
             container.downloads.save(task("h1", DownloadState.COMPLETED, "Keep me"))
         }
         rule.onNodeWithTag("nav_settings").performClick()
+        rule.onNodeWithTag("settings_cat_browser").performScrollTo().performClick()
         rule.onNodeWithTag(UiTags.SETTINGS_CLEAR_HISTORY).performClick()
         rule.onNodeWithTag(UiTags.SETTINGS_CONFIRM_CLEAR).performClick()
         waitForTag(UiTags.SETTINGS_MESSAGE)

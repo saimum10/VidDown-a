@@ -384,12 +384,29 @@ class YtDlpEngine(
             ?.maxByOrNull { it.lastModified() }
             ?: return result
         val stem = video.name.substringBeforeLast('.', video.name)
+        embed(dir, video, found, stem, lang)?.let { mkv ->
+            dir.listFiles()?.filter { it.name.startsWith(SUBTITLE_PREFIX) }?.forEach { it.delete() }
+            return result.copy(outputPath = mkv.absolutePath, sizeBytes = mkv.length())
+        }
+        // Embedding failed: keep the subtitle as a separate file rather than losing it.
         val wanted = FileNames.withExtension("$stem.$lang", FileNames.extensionOf(found.name))
         val name = FileNames.uniqueName(wanted) { candidate -> File(dir, candidate).let { it.exists() && it != found } }
         val target = File(dir, name)
         if (target != found && !found.renameTo(target)) return result
         dir.listFiles()?.filter { it.name.startsWith(SUBTITLE_PREFIX) }?.forEach { it.delete() }
         return result.copy(extraFiles = result.extraFiles + target.absolutePath)
+    }
+
+    /** The video with the subtitle inside it, as "[stem].mkv"; null when that could not be made (the video is left as it was). */
+    private suspend fun embed(dir: File, video: File, found: File, stem: String, lang: String): File? {
+        if (FileNames.extensionOf(found.name) == "ass") return null
+        val bytes = SubtitleMks.convert(found.readText(), lang) ?: return null
+        val mks = File(dir, "${SUBTITLE_PREFIX}mks").apply { writeBytes(bytes) }
+        val temp = File(dir, "${SUBTITLE_PREFIX}out.mkv")
+        if (ffmpeg.embedSubtitle(video, mks, temp) != StepResult.Ok) return null
+        val target = File(dir, "$stem.mkv")
+        if (!video.delete() || !temp.renameTo(target)) return target.takeIf { temp.renameTo(it) }
+        return target
     }
 
     private suspend fun runStage(task: DownloadTask, dir: File, index: Int, streamId: String, progress: ProgressReporter): StageResult {

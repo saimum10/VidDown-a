@@ -1,5 +1,6 @@
 package com.viddown.app
 
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -69,6 +70,7 @@ class Phase4ScreensTest {
     @Test
     fun downloadSwitchesAreSavedInTheSettings() {
         rule.onNodeWithTag("nav_settings").performClick()
+        rule.onNodeWithTag("settings_cat_downloads").performScrollTo().performClick()
         waitForTag(UiTags.SETTINGS_WIFI_ONLY)
         assertFalse(runBlocking { container.settings.settings.first().wifiOnly })
         rule.onNodeWithTag(UiTags.SETTINGS_WIFI_ONLY).performClick()
@@ -82,6 +84,7 @@ class Phase4ScreensTest {
     @Test
     fun theLimitOfSimultaneousDownloadsIsSaved() {
         rule.onNodeWithTag("nav_settings").performClick()
+        rule.onNodeWithTag("settings_cat_downloads").performScrollTo().performClick()
         waitForTag(UiTags.SETTINGS_MAX_DOWNLOADS_SLIDER)
         rule.onNodeWithTag(UiTags.SETTINGS_MAX_DOWNLOADS_SLIDER).performSemanticsAction(SemanticsActions.SetProgress) { it(8f) }
         rule.waitUntil(timeoutMillis = 5_000) { runBlocking { container.settings.settings.first().maxSimultaneousDownloads } == 8 }

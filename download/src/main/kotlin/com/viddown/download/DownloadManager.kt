@@ -11,6 +11,7 @@ import com.viddown.engine.api.FileNames
 import com.viddown.engine.api.FormatOption
 import com.viddown.engine.api.MediaMimeTypes
 import com.viddown.engine.api.MediaRequest
+import com.viddown.engine.api.StreamKind
 import com.viddown.engine.selector.EngineSelector
 import java.io.File
 import java.util.UUID
@@ -164,6 +165,8 @@ class DownloadManager(
         /** Language code of a subtitle file to save next to the video; null for none. */
         subtitleLang: String? = null,
         thumbnailUrl: String? = null,
+        /** Picture for the Downloads and Library lists (not embedded); null when unknown. */
+        previewUrl: String? = null,
     ): EnqueueResult {
         val engine = when (val r = engines.engineForUrl(request.url)) {
             is EngineResult.Failure -> return EnqueueResult.Rejected(r.error)
@@ -178,13 +181,16 @@ class DownloadManager(
             engineId = engine.id,
             request = request.copy(headers = emptyMap()), // headers are not part of the record
             format = format,
-            title = title?.takeIf { it.isNotBlank() },
+            title = title?.takeIf { it.isNotBlank() }?.let { name ->
+                qualityTag(format)?.let { FileNames.withQualityTag(name, it) } ?: name
+            },
             durationSeconds = durationSeconds,
             state = DownloadState.QUEUED,
             totalBytes = format?.takeIf { !it.sizeIsEstimate }?.sizeBytes?.takeIf { it > 0 },
             createdAtMillis = clock(),
             subtitleLang = subtitleLang?.takeIf { it.isNotBlank() },
             thumbnailUrl = thumbnailUrl?.takeIf { it.isNotBlank() },
+            previewUrl = previewUrl?.takeIf { it.isNotBlank() },
         )
         if (request.headers.isNotEmpty()) headers[id] = request.headers
         lock.withLock {
@@ -193,6 +199,13 @@ class DownloadManager(
             publish()
         }
         return EnqueueResult.Queued(id)
+    }
+
+    /** "480P", or "128KBPS" for audio; null when the engine did not report it. */
+    private fun qualityTag(format: FormatOption?): String? = when {
+        format == null -> null
+        format.kind == StreamKind.AUDIO_ONLY -> format.bitrateKbps?.let { "${it}KBPS" }
+        else -> format.height?.let { "${it}P" }
     }
 
     /** Stops a running download or cancels a queued one. Temporary data is deleted. A finished download is left alone. */
@@ -248,6 +261,18 @@ class DownloadManager(
         victims.forEach { removeRecord(it.id) }
         publish()
         victims.size
+    }
+
+    /** Removes the records of completed downloads whose file no longer exists on the device. Returns how many. */
+    suspend fun removeMissing(): Int {
+        // The files are checked outside the lock: it can be slow and must not stall running downloads.
+        val missing = store.tasksIn(setOf(DownloadState.COMPLETED))
+            .filter { task -> task.outputPath?.let { !output.exists(it) } == true }
+        return lock.withLock {
+            missing.forEach { removeRecord(it.id) }
+            publish()
+            missing.size
+        }
     }
 
     /** Deletes the saved file, then the record. The record is kept when the file could not be deleted. */

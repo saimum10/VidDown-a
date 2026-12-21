@@ -30,6 +30,7 @@ import com.viddown.core.model.DownloadItemUi
 import com.viddown.core.model.Formatters
 import com.viddown.core.model.LibraryFilter
 import com.viddown.core.model.LibrarySort
+import com.viddown.core.model.SiteShortcut
 import com.viddown.download.DeleteFileResult
 import com.viddown.engine.api.EngineAvailability
 import com.viddown.engine.api.EngineMode
@@ -58,8 +59,18 @@ private val whileVisible = SharingStarted.WhileSubscribed(5_000)
 class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** null until the first data arrives. */
     val state: StateFlow<HomeUiState?> =
-        HomePresenter(container.downloads.downloads, container.history.recent(2), container.settings.settings)
+        HomePresenter(container.downloads.downloads, container.history.recent(2), container.settings.settings, container.shortcuts.shortcuts)
             .state.stateIn(viewModelScope, whileVisible, null)
+
+    /** The "+" icon: keeps a site on the Home screen. */
+    fun addShortcut(title: String, url: String) {
+        viewModelScope.launch { container.shortcuts.add(SiteShortcut(title, url)) }
+    }
+
+    /** Long press on a site icon, "Remove". */
+    fun removeShortcut(url: String) {
+        viewModelScope.launch { container.shortcuts.remove(url) }
+    }
 
     private val _link = MutableStateFlow<LinkState>(LinkState.Idle)
 

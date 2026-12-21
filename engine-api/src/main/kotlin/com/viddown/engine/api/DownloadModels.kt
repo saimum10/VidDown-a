@@ -52,6 +52,8 @@ data class DownloadTask(
     val subtitleLang: String? = null,
     /** Thumbnail to embed into the finished video; null when none is wanted or known. */
     val thumbnailUrl: String? = null,
+    /** Picture shown in the Downloads and Library lists; independent of whether the thumbnail is embedded. Null when unknown. */
+    val previewUrl: String? = null,
 ) {
     /** 0f..1f, or null when the total is unknown (never faked). */
     val progressFraction: Float?

@@ -11,6 +11,7 @@
     <string name="action_paste">Paste</string>
     <string name="action_go">Go</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_add">Add</string>
     <string name="action_close">Close</string>
     <string name="action_remove">Remove</string>
     <string name="action_clear">Clear</string>
@@ -26,10 +27,15 @@
     <string name="home_active_downloads">Active downloads</string>
     <string name="home_no_active">No downloads are running.</string>
     <string name="home_recent_pages">Recent pages</string>
+    <string name="shortcut_add">Add shortcut</string>
+    <string name="shortcut_name">Name (optional)</string>
+    <string name="shortcut_address">Web address</string>
+    <string name="shortcut_invalid">Enter a web address such as example.com</string>
+    <string name="shortcut_remove">Remove shortcut</string>
     <string name="home_recent_pages_empty">Pages you visit in the browser will appear here.</string>
 
-    <string name="downloads_empty_title">No downloads yet</string>
-    <string name="downloads_empty_message">Downloads you start show up here with their progress.</string>
+    <string name="downloads_empty_title">Nothing downloading</string>
+    <string name="downloads_empty_message">Queued, running and failed downloads show up here. Finished videos are in the Library.</string>
     <string name="downloads_clear_finished">Clear failed and cancelled</string>
     <string name="downloads_delete_record">Delete record</string>
     <string name="downloads_cancel">Cancel</string>
@@ -224,7 +230,7 @@
     <string name="quality_advanced_none">None</string>
     <string name="quality_advanced_auto">Auto</string>
     <string name="quality_advanced_done">Done</string>
-    <string name="quality_advanced_subtitle_note">Saved as a separate file next to the video.</string>
+    <string name="quality_advanced_subtitle_note">Added inside the video (the file is saved as MKV).</string>
     <string name="pages_title">Bookmarks and history</string>
     <string name="pages_bookmarks">Bookmarks</string>
     <string name="pages_history">History</string>
@@ -242,4 +248,20 @@
     <string name="settings_cache_cleared">Page cache cleared</string>
     <string name="settings_cookies_cleared">Cookies and site data cleared</string>
 
+    <string name="menu_more">More options</string>
+    <string name="menu_remove_all">Remove all</string>
+    <string name="menu_remove_deleted">Remove deleted</string>
+    <string name="remove_all_message">All finished, failed and cancelled entries will be removed from the list. Files on your device are not deleted.</string>
+    <string name="remove_deleted_message">Entries whose file is missing from your device will be removed from the list.</string>
+    <string name="removed_count">Removed: %1$d</string>
+    <string name="screen_downloading">Downloading</string>
+    <string name="settings_page_downloads">Download settings</string>
+    <string name="settings_page_notifications">Notification settings</string>
+    <string name="settings_page_theme">Theme</string>
+    <string name="settings_page_browser">Browser settings</string>
+    <string name="settings_page_storage">Storage &amp; cleanup</string>
+    <string name="settings_general">General</string>
+    <string name="settings_browsing">Browser &amp; storage</string>
+    <string name="settings_more">More</string>
+    <string name="settings_back">Back</string>
 </resources>

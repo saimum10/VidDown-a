@@ -120,7 +120,7 @@ class MediaDownloader(
         if (format == null && !(ready.rows.isEmpty() && ready.originalFileAllowed)) {
             return QualityState.Failed(ready.target, "Choose one of the options first.", null, SuggestedAction.NONE)
         }
-        return when (val r = manager.enqueue(ready.request, format, ready.info.title ?: ready.target.name, ready.info.durationSeconds, listedWith = ready.engineId, subtitleLang = ready.advanced.subtitleLang, thumbnailUrl = thumbnailToEmbed(ready, format))) {
+        return when (val r = manager.enqueue(ready.request, format, ready.info.title ?: ready.target.name, ready.info.durationSeconds, listedWith = ready.engineId, subtitleLang = ready.advanced.subtitleLang, thumbnailUrl = thumbnailToEmbed(ready, format), previewUrl = ready.info.thumbnailUrl)) {
             is EnqueueResult.Queued -> QualityState.Queued(ready.target, automatic)
             is EnqueueResult.Rejected -> failed(ready.target, r.error)
         }

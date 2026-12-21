@@ -1,5 +1,6 @@
 package com.viddown.app
 
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -77,6 +78,7 @@ class NavigationTest {
     @Test
     fun themeChoiceIsAppliedAndPersisted() {
         rule.onNodeWithTag("nav_settings").performClick()
+        rule.onNodeWithTag("settings_cat_theme").performScrollTo().performClick()
         rule.onNodeWithTag("theme_dark").performClick()
         rule.waitUntil(timeoutMillis = 5_000) { runBlocking { settings.settings.first().themeMode } == ThemeMode.DARK }
         assertEquals(ThemeMode.DARK, runBlocking { settings.settings.first().themeMode })

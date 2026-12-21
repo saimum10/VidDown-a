@@ -58,7 +58,7 @@ class PresentersTest {
     @Test
     fun downloadsStateEmptyContentAndError() = runBlocking {
         assertEquals(ListState.Empty, DownloadsPresenter(MutableStateFlow(emptyList())).state.first())
-        val content = DownloadsPresenter(MutableStateFlow(listOf(task("a", DownloadState.COMPLETED)))).state.first()
+        val content = DownloadsPresenter(MutableStateFlow(listOf(task("a", DownloadState.QUEUED), task("b", DownloadState.COMPLETED)))).state.first()
         assertEquals(1, (content as ListState.Content).items.size)
         val broken: Flow<List<DownloadTask>> = flow { throw IllegalStateException("database is locked") }
         val error = DownloadsPresenter(broken).state.first() as ListState.Error
@@ -188,10 +188,8 @@ class PresentersTest {
         assertEquals("45 s left", items.getValue("run").etaText)
         assertEquals("Waiting for Wi-Fi", items.getValue("wait").note)
         assertNull(items.getValue("wait").speedText)
-        assertNull(items.getValue("done").speedText)
-        assertNull(items.getValue("done").note)
+        assertFalse("done" in items)
         assertTrue(items.getValue("run").canCancel && items.getValue("wait").canCancel)
-        assertFalse(items.getValue("done").canCancel)
     }
 
     @Test

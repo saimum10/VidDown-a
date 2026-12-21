@@ -96,6 +96,22 @@ object FileNames {
 
     private fun utf8Length(s: String): Int = s.toByteArray(Charsets.UTF_8).size
 
+    /**
+     * "Title" -> "Title(480P)", "a.mp4" -> "a(480P).mp4". A long title is shortened before the tag, leaving room for an
+     * extension, so later sanitising cannot cut the tag off.
+     */
+    fun withQualityTag(name: String, tag: String): String {
+        val ext = extensionOf(name)?.takeIf { MediaMimeTypes.isKnownMediaExtension(it) }
+        val dotExt = if (ext != null) name.takeLast(ext.length + 1) else ""
+        var stem = name.dropLast(dotExt.length)
+        val suffix = "($tag)"
+        if (stem.endsWith(suffix, ignoreCase = true)) return name
+        while (stem.isNotEmpty() && utf8Length(stem + suffix) > MAX_NAME_BYTES - MAX_EXTENSION_LENGTH - 1) {
+            stem = stem.dropLast(if (stem.last().isLowSurrogate()) 2 else 1)
+        }
+        return stem.trimEnd() + suffix + dotExt
+    }
+
     /** Lower-case extension without the dot ("mp4"), or null when there is none or it does not look like one. */
     fun extensionOf(name: String): String? {
         val dot = name.lastIndexOf('.')

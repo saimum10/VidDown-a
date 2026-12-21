@@ -51,6 +51,8 @@ data class DownloadEntity(
     val subtitleLang: String? = null,
     // thumbnail to embed (null when none); added in database version 3
     val thumbnailUrl: String? = null,
+    // picture shown in the lists; added in database version 4
+    val previewUrl: String? = null,
 )
 
 fun DownloadTask.toEntity(nowMillis: Long): DownloadEntity = DownloadEntity(
@@ -83,6 +85,7 @@ fun DownloadTask.toEntity(nowMillis: Long): DownloadEntity = DownloadEntity(
     errorHttpStatus = error?.httpStatus,
     subtitleLang = subtitleLang,
     thumbnailUrl = thumbnailUrl,
+    previewUrl = previewUrl,
 )
 
 /** Returns null when the row cannot be understood (for example an engine id from a newer app version). */
@@ -129,5 +132,6 @@ fun DownloadEntity.toTask(): DownloadTask? {
         createdAtMillis = createdAtMillis,
         subtitleLang = subtitleLang,
         thumbnailUrl = thumbnailUrl,
+        previewUrl = previewUrl,
     )
 }

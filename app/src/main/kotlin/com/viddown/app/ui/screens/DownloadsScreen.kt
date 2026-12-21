@@ -1,15 +1,21 @@
 package com.viddown.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.viddown.app.R
@@ -91,8 +98,8 @@ private fun DownloadsContent(
         )
         is ListState.Content -> LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(spacing.md),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = spacing.md, vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             if (state.items.any { it.canRetry }) {
                 item(key = "clear-unsuccessful") {
@@ -117,39 +124,70 @@ private fun DownloadCard(
 ) {
     val spacing = MaterialTheme.spacing
     Card(modifier = Modifier.fillMaxWidth().testTag(UiTags.download(item.id))) {
-        Column(Modifier.padding(spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(item.stateLabel, item.engineLabel, item.qualityLabel).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val progress = item.progress
-            if (progress != null) {
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            } else if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PREPARING || item.state == DownloadState.PROCESSING) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Row(
+            modifier = Modifier.padding(spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            verticalAlignment = Alignment.Top,
+        ) {
+            MediaThumbnail(url = item.thumbnailUrl, filePath = null, placeholderRes = VidDownIcons.Downloads)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(item.stateLabel, item.engineLabel, item.qualityLabel).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                val progress = item.progress
+                if (progress != null) {
+                    LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                } else if (item.state == DownloadState.DOWNLOADING || item.state == DownloadState.PREPARING || item.state == DownloadState.PROCESSING) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                val numbers = listOfNotNull(item.progressText, item.speedText, item.etaText).joinToString(" · ")
+                if (numbers.isNotEmpty()) Text(numbers, style = MaterialTheme.typography.bodySmall)
+                item.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item.errorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                item.errorDetail?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             }
-            val numbers = listOfNotNull(item.progressText, item.speedText, item.etaText).joinToString(" · ")
-            if (numbers.isNotEmpty()) Text(numbers, style = MaterialTheme.typography.bodySmall)
-            item.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item.errorMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
-            item.errorDetail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (item.canCancel || item.canRetry || item.canDeleteRecord) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (item.canCancel) {
-                        TextButton(onClick = { onAskCancel(item) }, modifier = Modifier.testTag(UiTags.downloadCancel(item.id))) {
-                            Text(stringResource(R.string.downloads_cancel))
-                        }
+                var menuOpen by remember { mutableStateOf(false) }
+                Box {
+                    IconButton(
+                        onClick = { menuOpen = true },
+                        modifier = Modifier.size(spacing.xxl + spacing.sm).testTag(UiTags.downloadMenu(item.id)),
+                    ) {
+                        Icon(painterResource(VidDownIcons.More), contentDescription = stringResource(R.string.menu_more))
                     }
-                    if (item.canRetry) {
-                        TextButton(onClick = { onRetry(item.id) }, modifier = Modifier.testTag(UiTags.downloadRetry(item.id))) {
-                            Text(stringResource(R.string.downloads_retry))
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (item.canCancel) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.downloads_cancel)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onAskCancel(item)
+                                },
+                                modifier = Modifier.testTag(UiTags.downloadCancel(item.id)),
+                            )
                         }
-                    }
-                    if (item.canDeleteRecord) {
-                        TextButton(onClick = { onDeleteRecord(item.id) }, modifier = Modifier.testTag(UiTags.downloadDelete(item.id))) {
-                            Text(stringResource(R.string.downloads_delete_record))
+                        if (item.canRetry) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.downloads_retry)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onRetry(item.id)
+                                },
+                                modifier = Modifier.testTag(UiTags.downloadRetry(item.id)),
+                            )
+                        }
+                        if (item.canDeleteRecord) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.downloads_delete_record)) },
+                                onClick = {
+                                    menuOpen = false
+                                    onDeleteRecord(item.id)
+                                },
+                                modifier = Modifier.testTag(UiTags.downloadDelete(item.id)),
+                            )
                         }
                     }
                 }
