@@ -212,12 +212,11 @@ fun HomeScreen(
             }
         }
 
-        // "Download from a link": just the paste icon, right under the recent pages.
-        OutlinedIconButton(onClick = { showLink = true }, modifier = Modifier.testTag(UiTags.HOME_LINK_BUTTON)) {
-            Icon(painterResource(VidDownIcons.Paste), contentDescription = stringResource(R.string.link_button))
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        // One line: the paste icon ("Download from a link"), then Browser and Downloads.
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedIconButton(onClick = { showLink = true }, modifier = Modifier.testTag(UiTags.HOME_LINK_BUTTON)) {
+                Icon(painterResource(VidDownIcons.Paste), contentDescription = stringResource(R.string.link_button))
+            }
             OutlinedButton(onClick = { onOpenBrowser(null) }) { Text(stringResource(R.string.nav_browser)) }
             OutlinedButton(onClick = onOpenDownloads) { Text(stringResource(R.string.nav_downloads)) }
         }
